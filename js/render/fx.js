@@ -94,7 +94,7 @@ function drawWeatherScreen(ctx, dt) {
   if (!cave && !S.alwaysDay && OPT.coloresDia !== false) luzDelDia(ctx, W, H); // amanecer dorado, día limpio, atardecer naranja, noche azul
   if (cave) return;
   // Partículas de clima
-  const want = { rain: 140, storm: 240, snow: 90, blizzard: 220, sandstorm: 160, ashfall: 80, spores: 50 }[type] || 0, n = Math.floor(want * I * (W / 1400));
+  const want = typeof GFX !== 'undefined' && GFX.on ? 0 : { rain: 140, storm: 240, snow: 90, blizzard: 220, sandstorm: 160, ashfall: 80, spores: 50 }[type] || 0, n = Math.floor(want * I * (W / 1400));
   while (WXP.length < n) WXP.push({ x: Math.random() * W, y: Math.random() * H, s: Math.random() });
   if (WXP.length > n) WXP.length = n;
   const wind = type === 'blizzard' || type === 'sandstorm' ? 9 : type === 'storm' ? 4 : 1.2, d = dpr;

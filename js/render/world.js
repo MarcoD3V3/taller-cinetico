@@ -7,7 +7,8 @@ const view = { x: 0, y: 0, z: 1.25 };
 let dpr = 1, cw = 0, ch = 0;
 // Nunca a tamaño 0: si la página se carga oculta o minimizada, la ventana mide 0×0 y dibujar la capa de la
 // noche con un lienzo vacío fallaba en cada fotograma (el mundo se quedaba congelado al oscurecer)
-function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); cw = innerWidth; ch = innerHeight; cv.width = Math.max(1, Math.round(cw * dpr)); cv.height = Math.max(1, Math.round(ch * dpr)); darkC.width = Math.max(1, Math.ceil(cw / 4)); darkC.height = Math.max(1, Math.ceil(ch / 4)); }
+function resize() { dpr = Math.min(window._dprCap || 2, window.devicePixelRatio || 1); // _dprCap: la calidad automática (render/gfx.js) puede bajar la resolución
+  cw = innerWidth; ch = innerHeight; cv.width = Math.max(1, Math.round(cw * dpr)); cv.height = Math.max(1, Math.round(ch * dpr)); darkC.width = Math.max(1, Math.ceil(cw / 4)); darkC.height = Math.max(1, Math.ceil(ch / 4)); }
 const darkC = mkCanvas(1, 1), darkX = darkC.getContext('2d');
 addEventListener('resize', resize);
 
@@ -219,6 +220,7 @@ function render(fdt) {
   // Noche: capa oscura de baja resolución con huecos de luz
   // Noche, túneles dentro de la montaña y tormentas oscurecen (sim/weather.js); las luces abren huecos
   const dark = Math.max((1 - daylight()) * (buff('night') ? 0.22 : CM().night ? 0.32 : 0.62), envDark() * (buff('night') ? 0.4 : 1));
+  window._rcam = { k, ox, oy, x0, y0, x1, y1, dark, sc }; // cámara de este fotograma para la capa de shaders (render/gfx.js)
   if (dark > 0.02) {
     const dw = darkC.width, dh = darkC.height, s = 0.25 * dpr;
     darkX.globalCompositeOperation = 'source-over'; darkX.clearRect(0, 0, dw, dh);

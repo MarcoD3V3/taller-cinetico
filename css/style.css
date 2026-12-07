@@ -1923,7 +1923,7 @@ body.hudmin { --hud: rgba(14, 15, 17, .74); }
 .h-clean #mountHud { display: none; }
 
 /* ---------- Modo foto ---------- */
-.photo body > *:not(#c):not(#photoBar):not(#photoFlash):not(#photoView) { visibility: hidden !important; }
+.photo body > *:not(#c):not(#gfx):not(#photoBar):not(#photoFlash):not(#photoView) { visibility: hidden !important; }
 #photoBar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; gap: 6px; padding: 9px 12px; border-radius: 14px; background: #0d0e12e6; border: 1px solid var(--line); box-shadow: 0 10px 30px #000a; max-width: calc(100vw - 32px); }
 #photoBar[hidden] { display: none; }
 .phrow { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; } .phrow button { padding: 4px 9px; font-size: 12px; } .phrow button.on { border-color: #ffd34a; color: #ffd34a; background: #ffd34a1a; }

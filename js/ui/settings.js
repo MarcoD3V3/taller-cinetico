@@ -40,6 +40,8 @@ const ST_CATS = {
     ['contrast', 'Contraste', 'range', 0.7, 1.3, 0.02, PCT, 'Diferencia entre zonas claras y oscuras.'],
     ['sat', 'Saturación', 'range', 0, 1.6, 0.05, PCT, 'Intensidad de los colores: 0 % es blanco y negro.']]],
   fx: ['Efectos', 'M12 3l2.5 5.5L20 10l-4.5 3.5L17 20l-5-3-5 3 1.5-6.5L4 10l5.5-1.5z', 'Lo que da vida a la pantalla. Si te mareas o va lento, baja esto.', [
+    ['gfx', 'Gráficos (shaders)', 'range', 0, 4, 1, v => ['Apagados', 'Bajos', 'Medios', 'Altos', 'Ultra'][Math.round(v)] || '', 'Sombras de terrazas y árboles según la hora, nubes que pasan, rayos de sol, brillos en el agua, lava que calienta y miles de partículas de lluvia, nieve y chispas, todo por la tarjeta gráfica.'],
+    ['gfxAuto', 'Ajuste automático (60 FPS)', 'check', 0, 0, 0, 0, 'Si los FPS bajan, los gráficos y la resolución bajan solos un paso; cuando va sobrado, vuelven a subir.'],
     ['particles', 'Partículas', 'range', 0, 1, 0.05, PCT, 'Chispas, polvo, estelas, fuego… 0 % las quita casi todas.'],
     ['shake', 'Sacudidas de pantalla', 'check', 0, 0, 0, 0, 'La cámara tiembla con golpes fuertes, explosiones y cohetes.'],
     ['shakeAmt', 'Fuerza de las sacudidas', 'range', 0.2, 1.5, 0.05, PCT, 'Cuánto tiembla. Por debajo de 100 % es más suave.'],
@@ -87,7 +89,7 @@ for (const k in OPT_UI) delete OPT_UI[k];
 for (const k in ST_CATS) OPT_UI[k] = [ST_CATS[k][0], ST_CATS[k][3]];
 if (!ST_CATS[PZ.otab]) PZ.otab = 'snd';
 
-const PERF = { low: ['Ligero', 'Para equipos modestos', { particles: 0.3, shake: false, wxScreen: false, illFx: false, flyClouds: false }], mid: ['Equilibrado', 'Bonito y fluido', { particles: 0.65, shake: true, wxScreen: true, illFx: true, flyClouds: true }], high: ['Completo', 'Todos los efectos', { particles: 1, shake: true, wxScreen: true, illFx: true, flyClouds: true }] };
+const PERF = { low: ['Ligero', 'Para equipos modestos', { gfx: 1, particles: 0.3, shake: false, wxScreen: false, illFx: false, flyClouds: false }], mid: ['Equilibrado', 'Bonito y fluido', { gfx: 2, particles: 0.65, shake: true, wxScreen: true, illFx: true, flyClouds: true }], high: ['Completo', 'Todos los efectos', { gfx: 4, particles: 1, shake: true, wxScreen: true, illFx: true, flyClouds: true }] };
 const perfNow = () => Object.keys(PERF).find(p => Object.entries(PERF[p][2]).every(([k, v]) => OPT[k] === v));
 
 // ---------- Teclas ----------
