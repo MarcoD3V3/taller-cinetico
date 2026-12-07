@@ -13,6 +13,22 @@
 // =====================================================================================
 const GFX = { on: false, level: 0, autoCap: 4, ms: 0, fps: 0, burstMul: 1, T: 0, err: null, parts: 0 };
 const GFX_NAMES = ['Apagados', 'Bajos', 'Medios', 'Altos', 'Ultra'];
+// Sol de este fotograma (lo usan los shaders y las sombras de plantas de render/grounddecor.js):
+// dx, dy = hacia dónde caen las sombras; len = largo por unidad de alto; str = fuerza (0 de noche, en cuevas o bajo techo)
+const _sol = { n: -1, dx: 0, dy: 1, len: 0.6, str: 0, elev: 1 };
+function solSombra() {
+  const fn = typeof frameNo !== 'undefined' ? frameNo : 0; if (_sol.n === fn) return _sol; _sol.n = fn;
+  if (!S || typeof daylight !== 'function') { _sol.str = 0; return _sol; }
+  const dl = (S.gen && S.gen.dayLen) || DAY_LEN, ph = S.alwaysDay ? 0.5 : (S.time % dl) / dl, day = daylight();
+  const sa = Math.max(0, Math.min(1, (ph - 0.2) / 0.6)), sunX = Math.cos(Math.PI * sa), elev = Math.sin(Math.PI * sa);
+  let dx = -sunX * 0.85, dy = 0.55; const l = Math.hypot(dx, dy); _sol.dx = dx / l; _sol.dy = dy / l; _sol.elev = elev;
+  _sol.len = 0.55 + (1 - elev) * 1.4;
+  const ty = typeof WX !== 'undefined' ? WX.type : 'clear', I = typeof WX !== 'undefined' ? WX.int || 0 : 0;
+  const covT = { clear: 0.34, heat: 0.06, cloudy: 0.62, rain: 0.78, storm: 0.9, snow: 0.7, blizzard: 0.85, fog: 0.5, sandstorm: 0.4, ashfall: 0.72, spores: 0.4 }[ty] ?? 0.3;
+  const gloom = Math.max(0, 0.34 + (covT - 0.34) * I - 0.3) * 1.4, cave = typeof WX !== 'undefined' && (WX.cave || 0) > 0.5, indoor = typeof _indoorA !== 'undefined' && _indoorA > 0.5;
+  _sol.str = cave || indoor ? 0 : Math.max(0, Math.min(1, (day - 0.12) / 0.4)) * (1 - Math.min(0.8, gloom));
+  return _sol;
+}
 {
   const cv0 = document.getElementById('c');
   const gc = document.createElement('canvas'); gc.id = 'gfx';
@@ -335,15 +351,15 @@ void main(){
         { amb: 1, burst: 1.5, ray: 1, water: 1, tree: 1, cloud: 1, vig: 1, dpr: 2 },        // altos
         { amb: 1.6, burst: 2, ray: 1, water: 1, tree: 1, cloud: 1, vig: 1, dpr: 2 },        // ultra
       ];
-      let ema = 1 / 60, slowT = 0, fastT = 0, coolT = 6, lastFilter = null; // coolT: al entrar, unos segundos de gracia (la carga de terreno da tirones)
+      let ema = 1 / 60, slowT = 0, fastT = 0, coolT = 8, lastFilter = null; // coolT: al entrar, unos segundos de gracia (la carga de terreno da tirones)
       function adapt(fdt) {
         const want = Math.max(0, Math.min(4, Math.round(OPT.gfx ?? 3)));
         if (OPT.gfxAuto === false) GFX.autoCap = 4;
         else if (fdt > 0 && fdt < 0.25 && !document.hidden && !ui.open) {
           ema += (fdt - ema) * 0.05; GFX.fps = 1 / ema; coolT -= fdt;
           if (ema > 1 / 52) { slowT += fdt; fastT = 0; } else if (ema < 1 / 57) { fastT += fdt; slowT = 0; } else { slowT = Math.max(0, slowT - fdt); }
-          if (slowT > 2 && coolT <= 0 && GFX.autoCap > 1) { GFX.autoCap--; slowT = 0; coolT = 3; ema = 1 / 58; }
-          if (fastT > 25 && GFX.autoCap < want) { GFX.autoCap++; fastT = 0; coolT = 3; }
+          if (slowT > 3.5 && coolT <= 0 && GFX.autoCap > 1) { GFX.autoCap--; slowT = 0; coolT = 3; ema = 1 / 58; }
+          if (fastT > 12 && GFX.autoCap < want) { GFX.autoCap++; fastT = 0; coolT = 3; }
         }
         const lv = Math.min(want, GFX.autoCap);
         if (lv !== GFX.level) {
@@ -368,10 +384,10 @@ void main(){
         const Q = LV[GFX.level], W = gc.width, H = gc.height, T0 = GFX.T;
         gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        const cave = (WX.cave || 0) > 0.5, alwaysDay = !!S.alwaysDay;
+        const cave = (WX.cave || 0) > 0.5, alwaysDay = !!S.alwaysDay, indoor = typeof _indoorA !== 'undefined' && _indoorA > 0.5; // bajo techo: ni lluvia, ni nubes, ni rayos
         const dl = (S.gen && S.gen.dayLen) || DAY_LEN, ph = alwaysDay ? 0.5 : (S.time % dl) / dl, day = daylight();
         const sa = Math.max(0, Math.min(1, (ph - 0.2) / 0.6)), sunX = Math.cos(Math.PI * sa), elev = Math.sin(Math.PI * sa);
-        let sdx = -sunX * 0.85, sdy = 0.55; const sl = Math.hypot(sdx, sdy); sdx /= sl; sdy /= sl;
+        const SOL = solSombra(), sdx = SOL.dx, sdy = SOL.dy;
         const ty = WX.type, I = WX.int || 0;
         const covT = { clear: 0.34, heat: 0.06, cloudy: 0.62, rain: 0.78, storm: 0.9, snow: 0.7, blizzard: 0.85, fog: 0.5, sandstorm: 0.4, ashfall: 0.72, spores: 0.4 }[ty] ?? 0.3;
         const cov = 0.34 + (covT - 0.34) * I, gloom = Math.max(0, cov - 0.3) * 1.4;
@@ -387,9 +403,9 @@ void main(){
         gl.uniform2f(u.uSd, sdx, sdy); gl.uniform1f(u.uShLen, 0.55 + (1 - elev) * 1.4);
         const shStr = 0.36 * sunVis * (1 - Math.min(0.8, gloom));
         gl.uniform1f(u.uShStr, shStr); gl.uniform1f(u.uTreeStr, Q.tree ? shStr * 0.85 : 0);
-        gl.uniform2f(u.uCloud, cov, cave || !Q.cloud ? 0 : 0.2 * Math.max(0.25, sunVis));
+        gl.uniform2f(u.uCloud, cov, cave || indoor || !Q.cloud ? 0 : 0.2 * Math.max(0.25, sunVis));
         gl.uniform2f(u.uWind, ty === 'blizzard' || ty === 'sandstorm' ? 60 : ty === 'storm' ? 40 : 14, 5);
-        const rayStr = Q.ray && !cave ? 0.07 * sunVis * (0.45 + (1 - elev) * 0.9) * Math.max(0, 1 - gloom * 1.6) : 0;
+        const rayStr = Q.ray && !cave && !indoor ? 0.07 * sunVis * (0.45 + (1 - elev) * 0.9) * Math.max(0, 1 - gloom * 1.6) : 0;
         gl.uniform1f(u.uRay, rayStr);
         gl.uniform3f(u.uSunCol, 1, 0.78 + elev * 0.17, 0.5 + elev * 0.35);
         gl.uniform1f(u.uWater, cave ? 0.05 : 0.075 * Q.water * (0.35 + 0.65 * sunVis));
@@ -403,7 +419,7 @@ void main(){
         const spanW = W / R.k + 80, spanH = H / R.k + 80, cx = (W / 2 - R.ox) / R.k, cy = (H / 2 - R.oy) / R.k;
         gl.uniform2f(a.uSpan, spanW, spanH); gl.uniform2f(a.uCen, cx, cy);
         gl.bindVertexArray(vaoA);
-        if (OPT.wxScreen !== false) for (const l of ambLayers(day, cave, key, Q.amb * Math.min(1.6, (spanW * spanH) / (1000 * 700)) * (OPT.particles ?? 1))) {
+        if (OPT.wxScreen !== false && !indoor) for (const l of ambLayers(day, cave, key, Q.amb * Math.min(1.6, (spanW * spanH) / (1000 * 700)) * (OPT.particles ?? 1))) {
           const n = Math.floor(l.n); if (n < 1) continue;
           gl.uniform1f(a.uSeed, l.seed * 13.7); gl.uniform2f(a.uVel, l.vel ? l.vel[0] : 0, l.vel ? l.vel[1] : 0); gl.uniform2f(a.uSize, l.size ? l.size[0] : 1, l.size ? l.size[1] : 1);
           gl.uniform1f(a.uSway, l.sway || 0); gl.uniform1f(a.uBlink, l.blink || 0); gl.uniform1f(a.uSplash, l.splash || 0); gl.uniform1f(a.uRise, l.rise || 0);

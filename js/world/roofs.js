@@ -227,7 +227,8 @@ function drawRoofs(ctx, pass) {
       if (n >= 2 && px > H.x0 * T - 20 && px < (H.x1 + 1) * T + 20 && py > top && py < (H.y1 + 1) * T) { // detrás de una casa alta: se ve a través de un círculo
         ctx.save(); ctx.beginPath(); ctx.rect(H.x0 * T - 40, top - 200, (H.x1 - H.x0 + 1) * T + 80, (H.y1 - H.y0 + 1) * T + 400); ctx.arc(px, py - 10, 34, 0, Math.PI * 2); ctx.clip('evenodd'); drawHouse(ctx, H); ctx.restore();
         ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px, py - 10, 34, 0, Math.PI * 2); ctx.stroke(); }
-      else drawHouse(ctx, H); } }
+      else drawHouse(ctx, H);
+      if (typeof folkFront === 'function') folkFront(ctx, H); } } // aldeanos que están delante de la casa: encima
   if (pass === 'back') { ctx.setTransform(tr); return; }
   // Dentro: lo de fuera se apaga en gris
   if (_indoorA > 0.02 && (reg || _lastReg)) {

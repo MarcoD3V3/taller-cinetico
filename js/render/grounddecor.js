@@ -207,6 +207,19 @@ function gdSombraForma(o) {
   if (b - a < 1 || d - c < 0.6) return null;
   return [(a + b) / 2, (c + d) / 2, (b - a) / 2, (d - c) / 2];
 }
+// Sombra proyectada por el sol: la silueta del objeto en negro, tumbada en el suelo hacia donde caen las sombras
+// (larga por la mañana y al atardecer, corta a mediodía, nada de noche o con el cielo cubierto). En píxeles, sin suavizar.
+const GD_PROY = /^(pasto|arbusto|arbi|matojo|flora|cactus|hierba|helecho|junco|caña|seta|flor|planta|roca|piedra|tocon|mena)/;
+function gdSilueta(im) { if (im.__sil) return im.__sil; const c = mkCanvas(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#0a0812'; x.fillRect(0, 0, im.width, im.height); return (im.__sil = c); }
+function gdProyectadas(ctx, L) {
+  if (!_gdBase || typeof solSombra !== 'function' || OPT.gfx === 0) return; const sol = solSombra(); if (sol.str < 0.05) return;
+  const [k, ox, oy] = _gdBase, cx = -sol.dx * sol.len * 0.8, cy = -sol.dy * sol.len * 0.55, a0 = ctx.globalAlpha;
+  ctx.globalAlpha = 0.32 * sol.str;
+  for (const o of L) { if (o.h < 4 || !GD_PROY.test(o.cat || '')) continue;
+    const bx = Math.round(o.px) + o.w / 2, by = Math.round(o.py + (o.oy || 0)), im = gdSilueta(o.flip ? gdEspejo(o.im) : o.im);
+    ctx.setTransform(k, 0, cx * k, cy * k, ox + k * bx, oy + k * by); ctx.drawImage(im, -o.w / 2, -o.h, o.w, o.h); }
+  ctx.globalAlpha = a0; ctx.setTransform(k, 0, 0, k, ox, oy);
+}
 // sombras de muchos objetos en un solo trazado (dos tonos): mucho más barato que una por una
 function gdSombras(ctx, L) {
   let a = null, b = null;
@@ -216,7 +229,7 @@ function gdSombras(ctx, L) {
 function drawGroundDecor(ctx, k, ox, oy, x0, y0, x1, y1) {
   if (OPT.decor === false || !gdSets()) return;
   const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.setTransform(k, 0, 0, k, ox, oy); if (typeof windTick === 'function') windTick();
-  const V = gdVisibles(x0, y0, x1, y1); gdSombras(ctx, V.bajo); _gdBase = [k, ox, oy];
+  const V = gdVisibles(x0, y0, x1, y1); gdSombras(ctx, V.bajo); _gdBase = [k, ox, oy]; gdProyectadas(ctx, V.bajo);
   for (const o of V.bajo) gdPut(ctx, o, true);
   ctx.imageSmoothingEnabled = sm;
 }
@@ -270,4 +283,5 @@ function treeExtras(items, dc, x0, y0, x1, y1, front, pty) {
   const V = gdVisibles(x0, y0, x1, y1), L = [];
   for (const o of V.alto) { const sy = o.py + (o.sortDy || 0); if ((sy > pty) === front) { L.push(o); items.push([sy, o]); } } // objeto (no función): se dibuja con gdPut
   gdSombras(dc, L); // las sombras de esta pasada, todas de una vez y debajo de todo
+  if (dc.getTransform) { const m = dc.getTransform(); _gdBase = [m.a, m.e, m.f]; gdProyectadas(dc, L); }
 }

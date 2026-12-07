@@ -308,12 +308,27 @@ function folkTick(dt) {
 }
 { const u0 = updatePlayer; updatePlayer = fdt => { u0(fdt); try { folkTick(fdt); } catch (e) { } }; }
 // Dibujo (después de las criaturas)
-{ const d0 = drawCombat; drawCombat = (ctx, ...a) => { const r = d0(ctx, ...a); if (S && FOLK.size) { const vx0 = view.x - cw / 2 / view.z - 40, vx1 = view.x + cw / 2 / view.z + 40, vy0 = view.y - ch / 2 / view.z - 60, vy1 = view.y + ch / 2 / view.z + 60;
-  const vis = []; for (const list of FOLK.values()) for (const n of list) if (n.x > vx0 && n.x < vx1 && n.y > vy0 && n.y < vy1) vis.push(n); vis.sort((p, q) => p.y - q.y);
-  for (const n of vis) { const moving = n.tx !== undefined && !n.arrived, near = Math.hypot(S.player.x - n.x, S.player.y - n.y) < 4 * T, ang = near ? Math.atan2(S.player.y - n.y, S.player.x - n.x) : moving ? Math.atan2(n.ty - n.y, n.tx - n.x) : n.face > 0 ? 0 : Math.PI;
-    sombraPx(ctx, n.x, n.y + 8, n.kid ? 6 : 9, 3, 0.42); // sombra de píxeles
-    const swing = n.work ? (Math.sin(n.work * 7) + 1) / 2 : 0; drawAvatar(ctx, n.look, n.equip, n.x, n.y + 8, ang, n.ph || 0, moving, n.kid ? 1.15 : 1.6, n.tool, swing);
-    if (near || view.z > 1.2) { ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; const yl = n.y - (n.kid ? 24 : 34); ctx.fillStyle = '#000'; ctx.fillText(n.label, n.x + 1, yl + 1); ctx.fillStyle = n.role === 'elder' ? '#ffd34a' : '#e8dcc0'; ctx.fillText(n.label, n.x, yl); } } } return r; }; }
+function folkDraw1(ctx, n) { const moving = n.tx !== undefined && !n.arrived, near = Math.hypot(S.player.x - n.x, S.player.y - n.y) < 4 * T, ang = near ? Math.atan2(S.player.y - n.y, S.player.x - n.x) : moving ? Math.atan2(n.ty - n.y, n.tx - n.x) : n.face > 0 ? 0 : Math.PI;
+  sombraPx(ctx, n.x, n.y + 8, n.kid ? 6 : 9, 3, 0.42); // sombra de píxeles
+  const swing = n.work ? (Math.sin(n.work * 7) + 1) / 2 : 0; drawAvatar(ctx, n.look, n.equip, n.x, n.y + 8, ang, n.ph || 0, moving, n.kid ? 1.15 : 1.6, n.tool, swing);
+  if (near || view.z > 1.2) { ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; const yl = n.y - (n.kid ? 24 : 34); ctx.fillStyle = '#000'; ctx.fillText(n.label, n.x + 1, yl + 1); ctx.fillStyle = n.role === 'elder' ? '#ffd34a' : '#e8dcc0'; ctx.fillText(n.label, n.x, yl); } }
+// Casas y aldeanos: dentro de una casa (y tú fuera) no se ven, el tejado los tapa; si estás dentro, solo se ven los de tu casa
+// (lo de fuera está en gris). Las casas de detrás se pintan antes que las criaturas: si un aldeano pasa por detrás de una,
+// la casa se vuelve a pegar encima. Las de delante se pintan después: si un aldeano está delante, se vuelve a pintar él (folkFront).
+let _folkVis = [];
+const folkFeetTile = n => [Math.floor(n.x / T), Math.floor((n.y + 8) / T)];
+function folkHidden(n, reg) { const [tx, ty] = folkFeetTile(n);
+  if (reg && (typeof _indoorA === 'undefined' || _indoorA > 0.3)) return !reg.has(roofKey(tx, ty));
+  return typeof roofAt === 'function' && !!roofAt(tx, ty); }
+function folkFront(ctx, H) { const fyH = (H.y1 + 1) * T;
+  for (const n of _folkVis) { const fy = n.y + 8; if (fy > fyH && fy - 46 < fyH && n.x > H.x0 * T - 14 && n.x < (H.x1 + 1) * T + 14) folkDraw1(ctx, n); } }
+{ const d0 = drawCombat; drawCombat = (ctx, ...a) => { const r = d0(ctx, ...a); _folkVis = []; if (S && FOLK.size) { const vx0 = view.x - cw / 2 / view.z - 40, vx1 = view.x + cw / 2 / view.z + 40, vy0 = view.y - ch / 2 / view.z - 60, vy1 = view.y + ch / 2 / view.z + 60;
+  const reg = typeof indoorRegion === 'function' ? indoorRegion() : null;
+  const vis = []; for (const list of FOLK.values()) for (const n of list) if (n.x > vx0 && n.x < vx1 && n.y > vy0 && n.y < vy1 && !folkHidden(n, reg)) vis.push(n); vis.sort((p, q) => p.y - q.y); _folkVis = vis;
+  const back = typeof roofHouses === 'function' && typeof _roofFrame !== 'undefined' && S.roof ? roofHouses().filter(H => H._f === _roofFrame) : [], redo = new Set();
+  for (const n of vis) { folkDraw1(ctx, n); const fy = n.y + 8;
+    for (const H of back) if (fy <= (H.y1 + 1) * T && fy > H.y0 * T - ROOF_LIFT * T * (H.floors || 1) - 12 && n.x > H.x0 * T - 14 && n.x < (H.x1 + 1) * T + 14) redo.add(H); }
+  for (const H of redo) drawHouse(ctx, H); } return r; }; }
 // F sobre un aldeano: comerciar (como con los vecinos de tus casas) o escuchar la historia
 { const a0 = npcAt; npcAt = (wx, wy) => { const r = a0(wx, wy); if (r) return r; for (const list of FOLK.values()) for (const n of list) if (Math.hypot(n.x - wx, n.y - wy) < 14) return n; return null; }; }
 { const o0 = openTrade; openTrade = n => { if (n && n.folk && (n.role === 'elder' || n.kid)) { stlLoreOpen(n.sid, n); return; } o0(n); }; }

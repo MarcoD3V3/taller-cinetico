@@ -52,7 +52,8 @@ function chTick(dt) {
 function chDibujo(ctx) {
   if (!CH_B.length) return; const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
   ctx.font = 'bold 7px "Taller Pixel","Chakra Petch",monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const b of CH_B) { const n = b.n, w = Math.ceil(ctx.measureText(b.txt).width) + 8, h = 11, X = Math.round(n.x - w / 2), sube = b.t < 0.12 ? Math.round((0.12 - b.t) * 30) : 0, Y = Math.round(n.y - (n.kid ? 46 : 60)) + sube, a = Math.min(1, (b.d - b.t) * 3);
+  const vis = typeof _folkVis !== 'undefined' ? new Set(_folkVis) : null; // quien está tapado (dentro de una casa) no enseña su bocadillo
+  for (const b of CH_B) { if (vis && b.n && b.n.folk && !vis.has(b.n)) continue; const n = b.n, w = Math.ceil(ctx.measureText(b.txt).width) + 8, h = 11, X = Math.round(n.x - w / 2), sube = b.t < 0.12 ? Math.round((0.12 - b.t) * 30) : 0, Y = Math.round(n.y - (n.kid ? 46 : 60)) + sube, a = Math.min(1, (b.d - b.t) * 3);
     ctx.globalAlpha = a; ctx.fillStyle = '#1a1214'; ctx.fillRect(X + 1, Y - 1, w - 2, h + 2); ctx.fillRect(X, Y, w, h);                 // marco (esquinas redondeadas)
     ctx.fillStyle = '#f6eedc'; ctx.fillRect(X + 1, Y + 1, w - 2, h - 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(X + 2, Y + 1, w - 4, 1);  // fondo y brillo
     ctx.fillStyle = '#d8ccb0'; ctx.fillRect(X + 2, Y + h - 2, w - 4, 1);                                                             // sombra de abajo

@@ -100,6 +100,7 @@ function frontCreatures(x0, y0, x1, y1) {
   if (typeof FOES !== 'undefined') for (const f of FOES) { const D = f.D; if (!D || foeWho(D) || !inV(f.x, f.y)) continue; L.push({ x: f.x, fy: f.y, ft: f.y + D.s * 0.6, hw: D.s * 0.6 }); }
   for (const pt of S.pets || []) if (!pt.ride && inV(pt.x, pt.y)) L.push({ x: pt.x, fy: pt.y, ft: pt.y + 8, hw: 8 });
   for (const n of S.npcs || []) if (inV(n.x, n.y)) L.push({ x: n.x, fy: n.y + 5, ft: n.y + 10, hw: 7 });
+  if (typeof _folkVis !== 'undefined') for (const n of _folkVis) if (inV(n.x, n.y)) L.push({ x: n.x, fy: n.y + 8, ft: n.y + 13, hw: 7 }); // aldeanos y guardias: la pared de delante los tapa
   return L;
 }
 function mouseWorld() { return { x: (mouse.x - cw / 2) / view.z + view.x, y: (mouse.y - ch / 2) / view.z + view.y }; }
