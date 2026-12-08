@@ -145,13 +145,18 @@ function drawCombat(ctx, k, ox, oy, x0, y0, x1, y1) {
     if (f.boss || D.elite || D.glow) { ctx.globalAlpha = 0.25 + 0.1 * Math.sin(f.ph); ctx.fillStyle = f.boss ? D.c2 : D.elite ? '#ffd34a' : D.c; ctx.beginPath(); ctx.arc(f.x, f.y, D.s * 1.25, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(f.x, f.y + bob); if (f.face < 0) ctx.scale(-1, 1); if (f.sz) ctx.scale(f.sz, f.sz); // los hijos de un limo, más pequeños
     if (f.clone) ctx.globalAlpha = 0.6; if (f.frz > 0) ctx.globalAlpha = 0.7;
-    ctx.drawImage(spr, -s / 2, -s / 2, s, s); ctx.globalAlpha = 1;
-    if (f.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6; ctx.drawImage(spr, -s / 2, -s / 2, s, s); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    const A = typeof foeAnim === 'function' ? foeAnim(D) : null; // enemigo con tiras animadas (sprites/enemigos/<nombre>/…)
+    if (A) { const im = foeAnimFrame(f, A), al = ctx.globalAlpha; ctx.translate(0, -bob); // la animación ya lleva su vaivén
+      sombraPx(ctx, 0, A.feet, D.s * 0.85, Math.max(1, D.s * 0.3), 0.42 * al); // sombra de píxeles a los pies, como los animales
+      ctx.drawImage(im, -A.w / 2, A.feet - A.fy, A.w, A.h); ctx.globalAlpha = 1;
+      if (f.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6; ctx.drawImage(im, -A.w / 2, A.feet - A.fy, A.w, A.h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } }
+    else { ctx.drawImage(spr, -s / 2, -s / 2, s, s); ctx.globalAlpha = 1;
+    if (f.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6; ctx.drawImage(spr, -s / 2, -s / 2, s, s); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; } }
     ctx.restore();
     if (f.frz > 0) { ctx.strokeStyle = '#bff0ff'; ctx.lineWidth = 2; ctx.strokeRect(f.x - D.s, f.y - D.s, D.s * 2, D.s * 2); }
     if (f.tele > 0 || f.fuse > 0) { ctx.strokeStyle = '#ff3a2a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, D.s + 4 + Math.sin(S.time * 30) * 2, 0, 7); ctx.stroke(); }
     if (f.shieldT > 0) { ctx.strokeStyle = 'rgba(200,168,255,.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, f.y, D.s * 1.3, 0, 7); ctx.stroke(); }
-    if (!f.boss) hpBar(ctx, f.x, f.y - D.s - 8, Math.max(20, D.s * 1.6), f.hp / f.mhp, D.elite ? '#ffd34a' : '#e04848', f, true); // barra de vida siempre sobre la cabeza
+    if (!f.boss) hpBar(ctx, f.x, A ? f.y + A.top - 5 : f.y - D.s - 8, Math.max(20, D.s * 1.6), f.hp / f.mhp, D.elite ? '#ffd34a' : '#e04848', f, true); // barra de vida siempre sobre la cabeza
     if (D.elite && !f.boss) { ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd34a'; ctx.fillText('★', f.x, f.y - D.s - 10); }
   }
   // Proyectiles

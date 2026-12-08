@@ -14,7 +14,7 @@
 const CSPR = { ready: false, sets: new Map(), n: 0, err: [] };
 const _cslug = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 const CS_DIRS = { abajo: ['abajo', 'south', 'sur', 'down', 'frente', 's'], arriba: ['arriba', 'north', 'norte', 'up', 'espalda', 'n'], izquierda: ['izquierda', 'west', 'oeste', 'left', 'w', 'o'], derecha: ['derecha', 'east', 'este', 'right', 'e'] };
-const CS_WALK = /^(caminar|andar|walk|walking|run|running|correr)/;
+const CS_WALK = /^(caminar|andar|walk|walking|run|running|correr)/, CS_ATK = /^(atacar|ataque|attack|golpe|golpear)/;
 const CS_AV_H = 38; // alto (en el mundo) del personaje dibujado a escala 1.6, como el de serie
 // ---------- Lienzos ----------
 function csCanvas(w, h) { const c = mkCanvas(w, h); c.getContext('2d').imageSmoothingEnabled = false; return c; }
@@ -37,25 +37,26 @@ function csUnion(frames) { let b = null; for (const f of frames) { const q = csB
 function csBuild(entries) {
   const dirs = {}, single = entries.find(e => !e.rest.length);
   for (const d in CS_DIRS) {
-    const al = CS_DIRS[d]; let idle = null, strip = null; const seq = [];
+    const al = CS_DIRS[d]; let idle = null, strip = null, atk = null; const seq = [];
     for (const e of entries) {
       const r = e.rest, L = r.length; if (!L) continue;
       const last = r[L - 1], walk = r.some(s => CS_WALK.test(s));
+      if (al.includes(last) && r.some(s => CS_ATK.test(s))) { atk = atk || e.fr; continue; } // atacar/derecha.png: tira del golpe
       if (al.includes(last)) { if (walk) strip = strip || e.fr; else idle = idle || e.fr; } // derecha.png · rotations/east.png · caminar/derecha.png
       else if (L >= 2 && al.includes(r[L - 2]) && walk) seq.push({ k: last, f: e.fr[0] }); // animations/walking/east/frame_000.png
     }
     seq.sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0);
     const walkFr = seq.length ? seq.map(s => s.f) : strip || (idle && idle.length > 1 ? idle : null);
-    if (idle || walkFr) dirs[d] = { idle: (idle || walkFr)[0], walk: walkFr || [idle[0]], quieto: idle && idle.length > 1 && walkFr ? idle : null }; // quieto: tira de cuadros respirando (animales)
+    if (idle || walkFr) dirs[d] = { idle: (idle || walkFr)[0], walk: walkFr || [idle[0]], quieto: idle && idle.length > 1 && walkFr ? idle : null, ataque: atk }; // quieto: tira de cuadros respirando (animales)
   }
   if (single) for (const d in CS_DIRS) if (!dirs[d]) dirs[d] = { idle: single.fr[0], walk: single.fr };
   // Lo que falte: izquierda ↔ derecha en espejo; de frente y de espaldas, lo que haya
-  const mir = s => s && { idle: csMirror([s.idle])[0], walk: csMirror(s.walk), quieto: s.quieto && csMirror(s.quieto) };
+  const mir = s => s && { idle: csMirror([s.idle])[0], walk: csMirror(s.walk), quieto: s.quieto && csMirror(s.quieto), ataque: s.ataque && csMirror(s.ataque) };
   if (!dirs.izquierda && dirs.derecha) dirs.izquierda = mir(dirs.derecha);
   if (!dirs.derecha && dirs.izquierda) dirs.derecha = mir(dirs.izquierda);
   const any = dirs.abajo || dirs.derecha || dirs.arriba || dirs.izquierda; if (!any) return null;
   for (const d in CS_DIRS) if (!dirs[d]) dirs[d] = d === 'arriba' ? (dirs.abajo || any) : d === 'abajo' ? (dirs.arriba || any) : any;
-  const all = []; for (const d in dirs) all.push(dirs[d].idle, ...dirs[d].walk);
+  const all = []; for (const d in dirs) all.push(dirs[d].idle, ...dirs[d].walk, ...(dirs[d].ataque || []));
   return { dirs, box: csUnion(all), raw: (single || entries[0]).fr[0] };
 }
 // ---------- Hojas: muchos iconos en una sola imagen (sprites/hojas/<nombre>.png + .json) ----------
@@ -166,7 +167,35 @@ function csNitido(cv) {
   for (let i = 3; i < d.length; i += 4) d[i] = d[i] >= 110 ? 255 : 0;
   g.putImageData(img, 0, 0); if (typeof animOutline === 'function') animOutline(g, w, h); return cv;
 }
-{ const f0 = foeSprite; foeSprite = D => {
+// Enemigos animados (tiras de quieto, caminar y atacar, p. ej. de SpriteCook). Se escalan por la ALTURA del dibujo de
+// serie (más grandes: los humanoides casi como tu personaje, que se lean bien), con los pies donde los tenía y a la misma densidad de píxel (SPR_S), borde duro y
+// contorno. El lienzo deja sitio para el brazo del golpe. Devuelve null si ese enemigo no tiene tiras.
+let _foeBase = null;
+function foeAnim(D) {
+  if (!CSPR.ready || !_foeBase) return null;
+  const id = csFoeId(D), key = 'FA|' + (id || D.n); let o = _csFit.get(key); if (o !== undefined) return o;
+  const set = csGet('enemigos', id, D && D.n), d = set && set.dirs.derecha;
+  if (!d || !(d.walk.length > 2 || d.quieto || d.ataque)) { _csFit.set(key, null); return null; }
+  const orig = _foeBase(D), ob = csBox(orig), q = SPR_S, ib = csUnion(d.quieto || [d.idle]), bb = set.box;
+  const sc = ob.h * (D.shape === 'hum' || D.shape === 'skel' ? 1.65 : 1.2) / ib.h, /* humanoides: casi tan altos como tu personaje */ icx = ib.x + ib.w / 2, ibot = ib.y + ib.h;
+  const half = Math.ceil(Math.max(icx - bb.x, bb.x + bb.w - icx) * sc) + 2, Wn = half * 2, up = Math.ceil((ibot - bb.y) * sc) + 2, down = Math.ceil(Math.max(0, bb.y + bb.h - ibot) * sc) + 2, Hn = up + down;
+  const fit = list => list && list.map(f => { const c = csCanvas(Wn, Hn), g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.filter = 'brightness(1.14) saturate(1.3) contrast(1.05)'; // al reducir se apagan los colores: se recuperan
+    g.drawImage(f, 0, 0, f.width, f.height, half - icx * sc, up - ibot * sc, f.width * sc, f.height * sc); g.filter = 'none'; return csNitido(c); });
+  const s = orig.width / q; // los pies del de serie, respecto al centro del enemigo (en unidades del mundo)
+  o = { w: Wn / q, h: Hn / q, fy: up / q, feet: (ob.y + ob.h) / q - s / 2, top: (ob.y + ob.h) / q - s / 2 - ib.h * sc / q, walk: fit(d.walk), q: fit(d.quieto || [d.idle]), atk: fit(d.ataque) };
+  _csFit.set(key, o); return o;
+}
+// Qué cuadro toca: golpe (cuando acaba de atacar), andar (según lo andado: los pies no patinan) o quieto (respira)
+function foeAnimFrame(f, A) {
+  const now = performance.now(), mv = Math.hypot(f.x - (f._ax ?? f.x), f.y - (f._ay ?? f.y)); f._ax = f.x; f._ay = f.y;
+  if (mv > 0.05 && mv < 40) { f._dist = (f._dist || 0) + mv; f._mvT = now; }
+  if ((f.cd || 0) > (f._lcd ?? 0) + 0.3 && A.atk) f._atT = now; f._lcd = f.cd || 0; // el enfriamiento acaba de saltar: ha golpeado
+  if (A.atk && f._atT && now - f._atT < 560) return A.atk[Math.min(A.atk.length - 1, Math.floor((now - f._atT) / 560 * A.atk.length))];
+  if (A.walk.length > 1 && f._mvT && now - f._mvT < 160) return A.walk[Math.floor((f._dist || 0) / 30 * A.walk.length) % A.walk.length];
+  return A.q[Math.floor(now / 1000 * 6 + (f.id || 0)) % A.q.length];
+}
+{ const f0 = foeSprite; _foeBase = f0; foeSprite = D => {
   const s = f0(D), set = csGet('enemigos', csFoeId(D), D && D.n); if (!set) return s;
   return csFit('F|' + (csFoeId(D) || D.n), s, set, [set.dirs.derecha.idle])[0];
 }; }
