@@ -46,11 +46,11 @@ function csBuild(entries) {
     }
     seq.sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0);
     const walkFr = seq.length ? seq.map(s => s.f) : strip || (idle && idle.length > 1 ? idle : null);
-    if (idle || walkFr) dirs[d] = { idle: (idle || walkFr)[0], walk: walkFr || [idle[0]] };
+    if (idle || walkFr) dirs[d] = { idle: (idle || walkFr)[0], walk: walkFr || [idle[0]], quieto: idle && idle.length > 1 && walkFr ? idle : null }; // quieto: tira de cuadros respirando (animales)
   }
   if (single) for (const d in CS_DIRS) if (!dirs[d]) dirs[d] = { idle: single.fr[0], walk: single.fr };
   // Lo que falte: izquierda ↔ derecha en espejo; de frente y de espaldas, lo que haya
-  const mir = s => s && { idle: csMirror([s.idle])[0], walk: csMirror(s.walk) };
+  const mir = s => s && { idle: csMirror([s.idle])[0], walk: csMirror(s.walk), quieto: s.quieto && csMirror(s.quieto) };
   if (!dirs.izquierda && dirs.derecha) dirs.izquierda = mir(dirs.derecha);
   if (!dirs.derecha && dirs.izquierda) dirs.derecha = mir(dirs.izquierda);
   const any = dirs.abajo || dirs.derecha || dirs.arriba || dirs.izquierda; if (!any) return null;
@@ -139,11 +139,33 @@ function csIcon(c, set, r) { const b = csBox(set.raw, 24), s0 = r / Math.max(b.w
 { const d0 = drawItemPath; drawItemPath = (c, id, s) => { const set = csItem(id); if (set) return csIcon(c, set, s * 1.15); return d0(c, id, s); }; }
 { const a0 = animalSprite; animalSprite = id => {
   const s = a0(id), sp = SPECIES[id], set = csGet('animales', id, sp && sp.n); if (!set) return s;
-  const d = set.dirs.derecha, fr = d.walk.length > 1 ? [d.walk[0], d.walk[1]] : [d.idle, d.idle];
-  const key = 'A|' + id; let o = _csFit.get(key + '|o');
-  if (!o) { o = { ...s, f: csFit(key, s.f[0], set, fr) }; _csFit.set(key + '|o', o); }
+  const d = set.dirs.derecha, key = 'A|' + id; let o = _csFit.get(key + '|o');
+  if (!o) {
+    // Tiras largas (p. ej. 8 cuadros de SpriteCook): se usan todas, no solo 2; y si hay tira «quieto», respira
+    const largo = d.walk.length > 2, fr = largo ? d.walk : d.walk.length > 1 ? [d.walk[0], d.walk[1]] : [d.idle, d.idle];
+    if (largo) o = csAnimLargo(s, set, d); // animado: ancho del de serie, pies en el mismo sitio, lienzo propio
+    else o = { ...s, f: csFit(key, s.f[0], set, fr).map(csNitido) };
+    _csFit.set(key + '|o', o);
+  }
   return o;
 }; }
+// Animales con tira larga (SpriteCook, PixelLab…): se escalan por el ANCHO del dibujo de serie (un dibujo redondito
+// como la oveja, encajado por alto, quedaba diminuto) y con los pies donde los tenía; si sale más alto, el lienzo crece
+// hacia arriba. Densidad de píxel: la de los animales de serie (ANIM_RES píxeles por unidad), sin suavizado al dibujar.
+function csAnimLargo(s, set, d) {
+  const orig = s.f[0], ob = csBox(orig), bb = set.box, q = ANIM_RES, sc = ob.w * 1.08 / bb.w, dw = Math.round(bb.w * sc), dh = Math.round(bb.h * sc);
+  const bottom = ob.y + ob.h, extra = Math.max(0, dh - bottom + 2), Wn = Math.max(orig.width, dw + 4), Hn = orig.height + extra;
+  const fit = list => list.map(f => { const c = csCanvas(Wn, Hn), g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(f, bb.x, bb.y, bb.w, bb.h, Math.round((Wn - dw) / 2), bottom + extra - dh, dw, dh); return csNitido(c); });
+  return { ...s, f: fit(d.walk), q: d.quieto ? fit(d.quieto) : null, size: Wn / q, h: Hn / q, gy: s.gy + extra / q, largo: true };
+}
+// Al encajar la imagen en el tamaño del juego queda con bordes medio transparentes (parecía pegada encima):
+// se endurece el borde (alfa todo o nada) y se le pone el mismo contorno oscuro de 1 píxel que a los de serie.
+function csNitido(cv) {
+  const w = cv.width, h = cv.height, g = cv.getContext('2d', { willReadFrequently: true }), img = g.getImageData(0, 0, w, h), d = img.data;
+  for (let i = 3; i < d.length; i += 4) d[i] = d[i] >= 110 ? 255 : 0;
+  g.putImageData(img, 0, 0); if (typeof animOutline === 'function') animOutline(g, w, h); return cv;
+}
 { const f0 = foeSprite; foeSprite = D => {
   const s = f0(D), set = csGet('enemigos', csFoeId(D), D && D.n); if (!set) return s;
   return csFit('F|' + (csFoeId(D) || D.n), s, set, [set.dirs.derecha.idle])[0];

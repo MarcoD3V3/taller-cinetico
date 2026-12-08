@@ -330,10 +330,17 @@ function drawAnimals(c, k, ox, oy, x0, y0, x1, y1) {
   for (const a of ANIMALS) {
     if (a.x < x0 * T - 80 || a.x > (x1 + 1) * T + 80 || a.y < y0 * T - 80 || a.y > (y1 + 1) * T + 80) continue;
     const sp = SPECIES[a.sp], spr = animalSprite(a.sp), vs = animVS(sp), w = spr.size * vs, h = spr.h * vs, feet = sp.s * 0.6 * vs;
-    const bob = a.rest ? 0 : Math.sin(a.ph) * (sp.hop ? 3 : 0.6), fr = a.rest && !sp.fly ? 0 : (Math.floor(a.ph * 1.3) & 1);
+    // ¿se mueve de verdad? (para no «andar» en el sitio): se mira cuánto ha cambiado de sitio
+    const mov = Math.hypot(a.x - (a._dx ?? a.x), a.y - (a._dy ?? a.y)) > 0.02; a._dx = a.x; a._dy = a.y; if (mov) a._mt = 0.15; else a._mt = Math.max(0, (a._mt || 0) - 1 / 60);
+    let bob = a.rest ? 0 : Math.sin(a.ph) * (sp.hop ? 3 : 0.6), fr = a.rest && !sp.fly ? 0 : (Math.floor(a.ph * 1.3) & 1), img = null;
+    if (spr.largo) { // tira larga (sprite propio animado): el paso va con la distancia andada (sin patinar); quieto, respira
+      bob = 0; const n = spr.f.length;
+      if (a._mt > 0 && !a.rest) img = spr.f[((Math.floor(a.ph * 1.3 * n / 2) % n) + n) % n];
+      else { const q = spr.q || [spr.f[0]]; img = q[Math.abs(Math.floor(performance.now() / 1000 * 6 + Math.abs(a.x) * 0.37)) % q.length]; }
+    }
     c.setTransform(k * a.face, 0, 0, k, ox + a.x * k, oy + (a.y - (sp.fly ? 8 : 0) - Math.abs(bob)) * k);
     if (!sp.fly && !sp.aq) sombraPx(c, 0, feet, sp.s * 0.95 * vs, Math.max(1, sp.s * 0.3 * vs), 0.42); // sombra de píxeles
-    c.drawImage(spr.f[fr], -w / 2, feet - spr.gy * vs, w, h);
+    c.drawImage(img || spr.f[fr], -w / 2, feet - spr.gy * vs, w, h);
   }
   c.imageSmoothingEnabled = sm;
 }
