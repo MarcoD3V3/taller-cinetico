@@ -69,9 +69,26 @@ function lvPoint(px, py) { // sobre la roca maciza no se está de pie: si el pun
   return lvAt(tx, ty); }
 const playerFreeAt = (x, y) => passable(x - JUG('choqueAncho', 5), y + JUG('choquePie', 5), 'player') && passable(x + JUG('choqueAncho', 5), y + JUG('choquePie', 5), 'player') && passable(x, y + JUG('choqueCentro', 1), 'player');
 const _flyMove = () => hasFlag('phoenixWings') || mountFly();
+// ---------- Saltar por encima de una mena o roca suelta ----------
+// Una mena o una piedra de TU misma terraza es un bloque de una capa: saltando contra ella pasas por encima y caes al
+// otro lado (con la misma animación suave de trepar). La montaña (roca de una terraza más alta) sigue cerrando el paso,
+// y tampoco se salta si al otro lado hay otra roca, agua profunda o una pared.
+function saltaRoca(x, y) {
+  const p = S.player; if ((P.z || 0) < 5 || P._sube || P._trepa || _flyMove() || P.swim) return;
+  let dx = x - p.x, dy = y - p.y; const l = Math.hypot(dx, dy); if (l < 0.01) return; dx /= l; dy /= l;
+  const cur = lvPoint(p.x, p.y + 5); let roca = 0;
+  for (let k = 4; k <= T + 22; k += 2) {
+    const cx = p.x + dx * k, cy = p.y + dy * k, tx = Math.floor(cx / T), ty = Math.floor((cy + 5) / T);
+    if (esRocaM(tx, ty)) { if (lvAt(tx, ty) > cur) return; roca = 1; continue; } // roca de una terraza más alta: es montaña
+    if (!roca) continue;
+    if (!playerFreeAt(cx, cy) || paredEn(cx, cy + 5) || lvPoint(cx, cy + 5) > cur) continue;
+    const g = GI[gnd(tx, ty)]; if (g.liquid && !g.walk && g.key === 'DEEP') return;
+    P._trepa = [cx, cy + 5]; return;
+  }
+}
 // ---------- Pies libres: colisión + alturas ----------
 function playerFree(x, y) {
-  if (!(passable(x - JUG('choqueAncho', 5), y + JUG('choquePie', 5), 'player') && passable(x + JUG('choqueAncho', 5), y + JUG('choquePie', 5), 'player') && passable(x, y + JUG('choqueCentro', 1), 'player'))) return false;
+  if (!(passable(x - JUG('choqueAncho', 5), y + JUG('choquePie', 5), 'player') && passable(x + JUG('choqueAncho', 5), y + JUG('choquePie', 5), 'player') && passable(x, y + JUG('choqueCentro', 1), 'player'))) { saltaRoca(x, y); return false; }
   const p = S.player; if (x === p.x && y === p.y) return true;
   const to = lvPoint(x, y + 5), cur = lvPoint(p.x, p.y + 5);
   if (!_flyMove()) { const an = JUG('choqueAncho', 5) * 0.8; let w = null;
