@@ -254,6 +254,18 @@ function foeAnimFrame(f, A) {
   const s = f0(D), set = csGet('enemigos', csFoeId(D), D && D.n); if (!set) return csCodigo('FC|' + D.n + D.c + D.s, s);
   return csFit('F|' + (csFoeId(D) || D.n), s, set, [set.dirs.derecha.idle])[0];
 }; }
+// Cuadros de tu personaje con el acabado común (rejilla del mundo, paleta de los árboles, contorno), todos a la vez
+// para que los colores no bailen entre cuadros. Se preparan a la altura del juego (2 píxeles por unidad) con margen.
+const _csJug = new WeakMap();
+function csJugAcabado(f, bb) {
+  let o = _csJug.get(f); if (o) return o;
+  const set = CSPR.sets.get('jugador'), todos = new Set([f]);
+  if (set) for (const d in set.dirs) { const D = set.dirs[d]; [D.idle, ...(D.walk || []), ...(D.ataque || [])].forEach(c => c && !_csJug.has(c) && todos.add(c)); }
+  const H = Math.round(CS_AV_H * 2), sc = H / bb.h, W = Math.round(bb.w * sc), m = 4, lista = [...todos];
+  const cvs = lista.map(c => { const cv = csCanvas(W + m * 2, H + m * 2), g = cv.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, bb.x, bb.y, bb.w, bb.h, m, m, W, H); return cv; });
+  csAcabar(cvs, 2); lista.forEach((c, i) => _csJug.set(c, { cv: cvs[i], w: W, h: H, m }));
+  return _csJug.get(f);
+}
 // Tu personaje (también en el inventario, la ficha y las estelas). Los demás jugadores y aldeanos, como siempre.
 { const v0 = drawAvatar; drawAvatar = (ctx, look, equip, x, y, ang, walk, moving, sc = 2, held, swing) => {
   const set = CSPR.ready && CSPR.sets.get('jugador');
@@ -266,7 +278,12 @@ function foeAnimFrame(f, A) {
   const bb = set.box, k = CS_AV_H * sc / 1.6 / bb.h, w = bb.w * k, h = bb.h * k;
   const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
   if (held && AV_PASS !== 1 && sa < -0.3) drawItem(ctx, held, x + ca * w * 0.35, y - h * 0.45, 12 * sc / 1.6); // mirando hacia arriba: el objeto queda detrás
-  if (AV_PASS !== 2) ctx.drawImage(f, bb.x, bb.y, bb.w, bb.h, x - w / 2, y + 3 - h, w, h); // los pies, donde los del dibujo de serie
+  // Con un solo dibujo (sin tira de caminar): paso por código (sube y baja con cada pisada y se balancea un poco)
+  // y respiración quieto. Con tiras de verdad (SpriteCook, PixelLab…) se usan sus cuadros.
+  const uno = n < 2, t = performance.now() / 1000, paso = moving && uno ? Math.abs(Math.sin(ph)) : 0;
+  const by = uno ? (moving ? -paso * 1.6 * sc / 1.6 : 0) : 0, rot = uno && moving ? Math.sin(ph) * 0.045 : 0, ry = uno && !moving ? 1 + Math.sin(t * 2.2) * 0.012 : 1;
+  if (AV_PASS !== 2) { const g = csJugAcabado(f, bb); ctx.save(); ctx.translate(x, y + 3 + by); ctx.rotate(rot); ctx.scale(1, ry);
+    ctx.drawImage(g.cv, 0, 0, g.cv.width, g.cv.height, -w / 2 - g.m * w / g.w, -h - g.m * h / g.h, w * g.cv.width / g.w, h * g.cv.height / g.h); ctx.restore(); } // los pies, donde los del dibujo de serie
   if (held && AV_PASS !== 1 && sa >= -0.3) { ctx.save(); ctx.translate(x + ca * w * 0.38, y - h * 0.42); ctx.rotate((swing || 0) * (ca >= 0 ? 1 : -1)); drawItem(ctx, held, 0, 0, 12 * sc / 1.6); ctx.restore(); }
   ctx.imageSmoothingEnabled = sm;
 }; }

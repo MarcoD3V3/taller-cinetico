@@ -259,6 +259,10 @@ function texPared(wx, wy, k, stony, gy, alto) {
 // de golpe de una casilla a otra por una flor o una mata
 function colParedDe(x, y) { const t = gnd(x, y), g = GI[t], b = g.flora ? (g.u >= 0 ? g.u : G.GRASS) : t; return { rock: rockOf(b, rawLv(x, y) > LV_FOOT), top: GI[b].c || [110, 140, 80] }; }
 const mezC = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+// Ruido suave (0..1) a lo largo de una pared: cambia poco a poco cada `per` píxeles (la sombra ondula, no salta)
+function ondaS(p, seed, per) { const n = Math.floor(p / per), fr = (p - n * per) / per, a = ihash(n, seed), b = ihash(n + 1, seed), s = fr * fr * (3 - 2 * fr); return a + (b - a) * s; }
+// Tono de la sombra en escalones de píxel (como el resto del pixel art): 3 tonos con el borde entre ellos tramado
+function tonoSombra(t, par, pie) { if (t >= 1) return 1; const tv = t + ((par & 1) ? 0.07 : -0.07); return pie ? (tv < 0.3 ? 0.6 : tv < 0.62 ? 0.72 : tv < 0.9 ? 0.85 : 0.94) : (tv < 0.34 ? 0.74 : tv < 0.7 ? 0.84 : 0.93); }
 function paintCliffs(u, W, x0, y0) {
   // La roca y las menas sueltas son un bloque: una capa por encima del suelo en el que están. Así tienen las
   // mismas paredes, cantos y sombras que las terrazas (misma forma, otra textura). La roca de la montaña ya
@@ -287,7 +291,8 @@ function paintCliffs(u, W, x0, y0) {
           const f = texPared(gx * T + x, wy, 0.25 + 0.3 * (k / w), stonyS, 0, altoS) * sh * (k === w - 1 ? 0.8 : 1); // misma textura que la pared de delante, continua entre casillas
           u[i] = px32(rk[0] * f, rk[1] * f, rk[2] * f); }
         // sombra suave junto a la pared
-        const sw = 3 + Math.min(4, (hi - l) * 2); for (let k = w; k < w + sw && k < T; k++) { const x = side < 0 ? k : T - 1 - k, i = (by + y) * W + bx + x, t = (k - w) / sw; u[i] = scale(u[i], 0.74 + 0.26 * t * t); } // sombra más ancha cuanto más alta la pared
+        const sw = Math.max(2, 3 + Math.min(4, (hi - l) * 2) + Math.round(ondaS(wy, gx * 13 + side * 7, 8) * 5 - 2.5) + ((ihash(wy >> 1, gx * 31 + side) * 2) | 0)); // ancho ondulado: no es una franja recta
+        for (let k = w; k < w + sw && k < T; k++) { const x = side < 0 ? k : T - 1 - k, i = (by + y) * W + bx + x; u[i] = scale(u[i], tonoSombra((k - w) / sw, x + wy)); } // sombra en escalones de píxel, más ancha cuanto más alta la pared
       }
     }
     if (rk0) { const dnL = esRocaM(gx, gy + 1) ? l : lvV(gx, gy + 1);
@@ -376,11 +381,11 @@ function paintCliffs(u, W, x0, y0) {
       const mL = x < 10 ? (10 - x) / 20 : 0, mR = x > T - 11 ? (x - (T - 11)) / 20 : 0, rock = mL ? mezC(rock0, cpL.rock, mL) : mR ? mezC(rock0, cpR.rock, mR) : rock0, top = mL ? mezC(top0, cpL.top, mL) : mR ? mezC(top0, cpR.top, mR) : top0;
       const wx = gx * T + x; let hx = rkUp ? 0 : fh + (((ihash(wx >> 2, gy * 5 + 1) * 5) | 0) - 2), lipH = 2 + ((ihash(wx >> 1, gy * 7 + 3) * 4) | 0);
       const esq = finL && x < 3 ? 1.22 - x * 0.06 : finR && x > T - 4 ? 0.62 + (T - 1 - x) * 0.1 : 1; // canto de la esquina: luz a la izquierda, sombra a la derecha
-      for (let y = 0; y < Math.min(T, hx + SL + 3); y++) {
+      for (let y = 0; y < Math.min(T, hx + SL + 6); y++) {
         const i = (by + y) * W + bx + x;
         if (wet && y >= hx) { const fz = 1 - (y - hx) / 7, b = ihash(wx >> 2, gy * 3 + ((y - hx) >> 1)) > 0.45; if (b) u[i] = px32(225 + 25 * fz, 238 + 14 * fz, 255); continue; } // espuma al pie
         if (rkUp && y >= hx && y - hx < 5 && ihash(wx * 3 + 1, gy * 7 + y) > 0.93) { const f = 0.75 + ihash(wx, y) * 0.4; u[i] = px32(rock[0] * f, rock[1] * f, rock[2] * f); continue; } // piedritas caídas
-        if (y >= hx) { const SLx = Math.max(2, SL + ((ihash(wx >> 1, gy * 19 + 4) * 5) | 0) - 2 - (finL && x < 8 ? (8 - x) : 0)), t = Math.min(1, (y - hx) / SLx), d = (ihash(wx, gy * T + y) - 0.5) * 0.08; u[i] = scale(u[i], y === hx ? (rkUp ? 0.55 : 0.45) : Math.min(1, 0.6 + 0.4 * Math.pow(t, 1.4) + (t > 0.45 ? d : 0))); continue; } // sombra al pie: suave, con el final irregular (sin corte recto) // sombra al pie (suave y más larga si la pared es alta)
+        if (y >= hx) { const SLx = Math.max(2, SL + Math.round(ondaS(wx, gy * 19 + 4, 8) * 7 - 3.5) + ((ihash(wx >> 1, gy * 23 + 4) * 2) | 0) - (finL && x < 8 ? (8 - x) : 0)); u[i] = scale(u[i], y === hx ? (rkUp ? 0.55 : 0.45) : tonoSombra((y - hx) / SLx, wx + y, true)); continue; } // sombra al pie: suave, con el final irregular (sin corte recto) // sombra al pie (suave y más larga si la pared es alta)
         if (wet) { const col = ihash(wx >> 1, gy * 7 + 2), t = y / Math.max(1, hx), hi = col > 0.78, f = 0.88 + col * 0.18 + t * 0.12; u[i] = hi ? px32(205 + 40 * t, 228 + 22 * t, 255) : px32((96 + 70 * t) * f, (150 + 60 * t) * f, (205 + 30 * t) * f); continue; }
         const enCurva = (finR && x > T - 7) || (finL && x < 6); // bajo la esquina redondeada de arriba el canto sigue la curva (no llega recto a la punta)
         const lipX = enCurva ? Math.max(0, lipH - Math.round((finR ? x - (T - 7) : 6 - x) * 0.7)) : lipH;
