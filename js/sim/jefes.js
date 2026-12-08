@@ -50,3 +50,19 @@ function jfEncima(ctx) { // polvo y piedritas que saltan
 { const u0 = updatePlayer; updatePlayer = fdt => { u0(fdt); try { jfTick(fdt); } catch (e) { console.warn(e); } }; }
 if (typeof drawGroundDecor === 'function') { const d0 = drawGroundDecor; drawGroundDecor = (ctx, ...a) => { try { jfSuelo(ctx); } catch (e) { console.warn(e); } return d0(ctx, ...a); }; }
 { const d0 = drawCombat; drawCombat = (ctx, ...a) => { const r = d0(ctx, ...a); try { jfEncima(ctx); } catch (e) { console.warn(e); } return r; }; }
+// ---------- Cada mundo con lo suyo ----------
+// Al crear o abrir otro mundo se vacía todo lo que vive en memoria y no es del mapa: enemigos (y el jefe que te
+// perseguía), proyectiles, invocaciones, fuegos del bosque, cráteres, grietas, clones… Antes se quedaban y se
+// guardaban dentro del mundo nuevo: el jefe de un mundo te seguía a todos. Al abrir un mundo guardado, sus propios
+// enemigos se cargan justo después (sim/mpstay.js), así que no se pierde nada suyo.
+{ const w0 = worldReset; worldReset = () => {
+  w0();
+  if (typeof BOSS !== 'undefined' && BOSS && typeof bossEnd === 'function') try { bossEnd(); } catch (e) { BOSS = null; }
+  FOES = []; PROJ = []; HAZ = []; FX = []; SUMMONS = [];
+  if (typeof EV !== 'undefined') { EV.met = null; EV.crateres = []; EV.estelas = []; EV.fuegos.clear(); EV.humo = []; }
+  JF.grietas = []; JF.polvo = []; JF.ult = null; JF.cd = null;
+  if (typeof WB !== 'undefined') WB.guest = null;
+  if (typeof CLONES !== 'undefined') CLONES.length = 0;
+  if (typeof CH_B !== 'undefined') CH_B.length = 0;
+  if (typeof RIPPLES !== 'undefined') RIPPLES.length = 0;
+}; }
