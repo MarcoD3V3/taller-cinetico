@@ -30,6 +30,24 @@ function useItem() {
 }
 let _rT = 0, acc = 0, lastT = 0, uiT = 0, miniT = 0, saveT = 0, fpsN = 0, fpsT = 0, magT = 0;
 const pmove = { moving: false, sprint: false, ang: 0 };
+// Deslizarse por los obstáculos. d: lo que querías avanzar en el eje `eje` (bloqueado).
+// empuje: signo con el que empujas contra una pared en el otro eje (0 si no). Con empuje (D contra un árbol y pulsas W)
+// te apartas hasta 4 px de esa pared para rodearla; sin él (solo D contra un tronco) buscas el lado libre más cercano
+// (hasta 7 px) y vas resbalando hacia él. Nunca más rápido que tu paso. Las pruebas solo miran el choque.
+function rodearK(p, d, eje, s, maxK) {
+  for (let k = 1; k <= maxK; k++) { const x = eje === 'x' ? p.x + d : p.x + s * k, y = eje === 'x' ? p.y + s * k : p.y + d; if (playerFreeAt(x, y)) return k; }
+  return 0;
+}
+function deslizar(p, d, eje, empuje) {
+  const st = Math.abs(d), opts = empuje ? [[-empuje, 4]] : [[1, 7], [-1, 7]];
+  let best = null;
+  for (const [s, mk] of opts) { const k = rodearK(p, d, eje, s, mk); if (k && (!best || k < best.k)) best = { s, k }; }
+  if (!best) return false;
+  const lat = best.s * Math.min(best.k, st), adv = best.k <= st ? d : 0;
+  const x = eje === 'x' ? p.x + adv : p.x + lat, y = eje === 'x' ? p.y + lat : p.y + adv;
+  if (!playerFree(x, y)) return false;
+  p.x = x; p.y = y; return true;
+}
 // Velocidad realista: andar ~3,3 casillas/s y correr ~5,6 (antes 6,5 y 11). Acelera y frena con
 // inercia (en el hielo resbalas), el terreno frena o acelera y el paso de la animación va con la distancia.
 function updatePlayer(fdt) {
@@ -39,12 +57,12 @@ function updatePlayer(fdt) {
   const want = !!(mx || my), p = S.player;
   pmove.sprint = want && keys.has('shift') && canSprint();
   motionPre(fdt);
-  const mf = moveFactors(); let tvx = 0, tvy = 0;
+  const mf = moveFactors(); let tvx = 0, tvy = 0, spd = 0;
   if (want) {
     pmove.ang = Math.atan2(my, mx);
     const boost = (hasBoots() ? 1.5 : 1) * (hasFlag('hasteStaff') ? 1.25 : 1) * (buff('swift') ? 1.4 : 1) * speedMul() * CM().speed * mountSpeed() * (P.chill > 0 ? 0.6 : 1) * (hasFlag('phoenixWings') ? 1.15 : 1);
     const l = Math.hypot(mx, my), sp = (pmove.sprint ? JUG('correr', 5.6) : JUG('andar', 3.3)) * boost * mf.mul * T;
-    tvx = mx / l * sp; tvy = my / l * sp;
+    tvx = mx / l * sp; tvy = my / l * sp; spd = sp;
   }
   const a = Math.min(1, mf.grip * JUG('agarre', 1) * fdt); // agarre: lo rápido que arranca y frena (motor)
   P.mvx = (P.mvx || 0) + (tvx - (P.mvx || 0)) * a; P.mvy = (P.mvy || 0) + (tvy - (P.mvy || 0)) * a;
@@ -53,8 +71,18 @@ function updatePlayer(fdt) {
   const ox = p.x, oy = p.y, fromLv = lvPoint(p.x, p.y + 5), dx = P.mvx * fdt, dy = P.mvy * fdt;
   // Si ya estás dentro de algo sólido (partida antigua), puedes salir en cualquier dirección
   const stuck = !playerFree(p.x, p.y);
-  if (dx) { if (stuck || playerFree(p.x + dx, p.y)) p.x += dx; else P.mvx = 0; }
-  if (dy) { if (stuck || playerFree(p.x, p.y + dy)) p.y += dy; else P.mvy = 0; }
+  let bx = false, by = false;
+  if (dx) { if (stuck || playerFree(p.x + dx, p.y)) p.x += dx; else bx = true; }
+  if (dy) { if (stuck || playerFree(p.x, p.y + dy)) p.y += dy; else by = true; }
+  // Deslizarse en vez de quedarse pegado (troncos redondos, rocas, esquinas)
+  if (!stuck) {
+    if (bx && by) { if (deslizar(p, dy, 'y', Math.sign(dx))) by = false; else if (deslizar(p, dx, 'x', Math.sign(dy))) bx = false; }
+    else if (bx && !my) { if (deslizar(p, dx, 'x', 0)) bx = false; }
+    else if (by && !mx) { if (deslizar(p, dy, 'y', 0)) by = false; }
+  }
+  // Pegado a una pared en un eje: el otro va a paso completo (no a la velocidad diagonal)
+  if (bx && my && !by) P.mvy = my * spd; else if (by && mx && !bx) P.mvx = mx * spd;
+  if (bx) P.mvx = 0; if (by) P.mvy = 0;
   motionPost(fromLv);
   const moved = Math.hypot(p.x - ox, p.y - oy);
   pmove.moving = want && moved > 0.2;
