@@ -139,7 +139,7 @@ function csIcon(c, set, r) { const b = csBox(set.raw, 24), s0 = r / Math.max(b.w
 }; }
 { const d0 = drawItemPath; drawItemPath = (c, id, s) => { const set = csItem(id); if (set) return csIcon(c, set, s * 1.15); return d0(c, id, s); }; }
 { const a0 = animalSprite; animalSprite = id => {
-  const s = a0(id), sp = SPECIES[id], set = csGet('animales', id, sp && sp.n); if (!set) return s;
+  const s = a0(id), sp = SPECIES[id], set = csGet('animales', id, sp && sp.n); if (!set) return csCodigoAnimal(id, s);
   const d = set.dirs.derecha, key = 'A|' + id; let o = _csFit.get(key + '|o');
   if (!o) {
     // Tiras largas (p. ej. 8 cuadros de SpriteCook): se usan todas, no solo 2; y si hay tira «quieto», respira
@@ -157,15 +157,69 @@ function csAnimLargo(s, set, d) {
   const orig = s.f[0], ob = csBox(orig), bb = set.box, q = ANIM_RES, sc = ob.w * 1.08 / bb.w, dw = Math.round(bb.w * sc), dh = Math.round(bb.h * sc);
   const bottom = ob.y + ob.h, extra = Math.max(0, dh - bottom + 2), Wn = Math.max(orig.width, dw + 4), Hn = orig.height + extra;
   const fit = list => list.map(f => { const c = csCanvas(Wn, Hn), g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    g.drawImage(f, bb.x, bb.y, bb.w, bb.h, Math.round((Wn - dw) / 2), bottom + extra - dh, dw, dh); return csNitido(c); });
-  return { ...s, f: fit(d.walk), q: d.quieto ? fit(d.quieto) : null, size: Wn / q, h: Hn / q, gy: s.gy + extra / q, largo: true };
+    g.drawImage(f, bb.x, bb.y, bb.w, bb.h, Math.round((Wn - dw) / 2), bottom + extra - dh, dw, dh); return c; });
+  const F = fit(d.walk), Q = d.quieto ? fit(d.quieto) : null; csAcabar([...F, ...(Q || [])]);
+  return { ...s, f: F, q: Q, size: Wn / q, h: Hn / q, gy: s.gy + extra / q, largo: true };
 }
 // Al encajar la imagen en el tamaño del juego queda con bordes medio transparentes (parecía pegada encima):
 // se endurece el borde (alfa todo o nada) y se le pone el mismo contorno oscuro de 1 píxel que a los de serie.
-function csNitido(cv) {
-  const w = cv.width, h = cv.height, g = cv.getContext('2d', { willReadFrequently: true }), img = g.getImageData(0, 0, w, h), d = img.data;
-  for (let i = 3; i < d.length; i += 4) d[i] = d[i] >= 110 ? 255 : 0;
-  g.putImageData(img, 0, 0); if (typeof animOutline === 'function') animOutline(g, w, h); return cv;
+function csNitido(cv) { csAcabar([cv]); return cv; }
+// Acabado de una tira entera (todos sus cuadros juntos, para que los colores no bailen entre cuadros):
+// borde duro, paleta «de árboles» y contorno oscuro de 1 píxel.
+// Rejilla del mundo: el suelo, la hierba y las rocas van a 1 píxel = 1 unidad (y los árboles a 1,6). Los lienzos de
+// animales y enemigos son de 2 píxeles por unidad, así que lo generado se pinta en un lienzo de la MITAD (1 píxel = 1
+// unidad: mismo grosor de píxel y de contorno que el mundo) y luego se amplía ×2 sin suavizado.
+const CS_REJ = 2;
+// op.sombra: dibujos por código que llevan su sombra semitransparente dentro: se conserva (no se borra ni se repinta)
+// op.borde === false: no se añade contorno (ya lo traen y al reducirlo queda de 1 píxel)
+function csAcabar(list, rej = CS_REJ, op = {}) {
+  list = list.filter(Boolean); if (!list.length) return list;
+  if (rej > 1) {
+    const chicos = list.map(cv => { const c = csCanvas(Math.ceil(cv.width / rej), Math.ceil(cv.height / rej)), g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, c.width, c.height); return c; });
+    csAcabar(chicos, 1, op);
+    list.forEach((cv, i) => { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false; g.drawImage(chicos[i], 0, 0, chicos[i].width * rej, chicos[i].height * rej); });
+    return list;
+  }
+  for (const cv of list) {
+    const g = cv.getContext('2d', { willReadFrequently: true }), img = g.getImageData(0, 0, cv.width, cv.height), d = img.data;
+    for (let i = 3; i < d.length; i += 4) d[i] = d[i] >= 110 ? 255 : op.sombra && d[i] >= 20 && d[i - 3] + d[i - 2] + d[i - 1] < 150 ? d[i] : 0;
+    g.putImageData(img, 0, 0);
+  }
+  if (CS_PALETA && !op.sinPaleta) csPaleta(list);
+  if (op.borde !== false && typeof animOutline === 'function') for (const cv of list) animOutline(cv.getContext('2d'), cv.width, cv.height);
+  return list;
+}
+// Paleta como la de los árboles (render/trees.js): cada material (grupo de tono, saturación y claridad) se reduce a
+// 5 tonos: sombra profunda azulada, sombra azulada, base, luz y brillo amarillento. Además la luz viene de arriba a
+// la izquierda: el borde que mira a la luz sube un tono y el contrario baja uno. Así lo generado (SpriteCook…) no
+// se ve «pintado» al lado del bosque. Se puede apagar con CS_PALETA = false para comparar.
+let CS_PALETA = true;
+function csPaleta(list) {
+  const N = 13 * 6, sr = new Float64Array(N), sg = new Float64Array(N), sb = new Float64Array(N), sl = new Float64Array(N), cnt = new Float64Array(N);
+  const clas = (r, g, b) => {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 510, c = (mx - mn) / 255, s = c / ((1 - Math.abs(2 * l - 1)) || 1);
+    let hb = 12; if (s > 0.14 && mx > mn) { const hh = mx === r ? (g - b) / (mx - mn) : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; hb = Math.floor(((hh + 6) % 6) * 2) % 12; }
+    return [hb * 6 + (s > 0.45 ? 3 : 0) + Math.min(2, Math.floor(l * 3)), l];
+  };
+  const datos = list.map(cv => { const g = cv.getContext('2d', { willReadFrequently: true }), img = g.getImageData(0, 0, cv.width, cv.height); return { g, img, w: cv.width, h: cv.height }; });
+  for (const { img } of datos) { const d = img.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255) { const [k, l] = clas(d[i], d[i + 1], d[i + 2]); sr[k] += d[i]; sg[k] += d[i + 1]; sb[k] += d[i + 2]; sl[k] += l; cnt[k]++; } }
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), osc = (a, f) => a.map(v => v * (1 - f)), cla = (a, f) => a.map(v => v + (255 - v) * f);
+  const ramp = [], lm = new Float64Array(N);
+  for (let k = 0; k < N; k++) if (cnt[k]) {
+    const base = [sr[k] / cnt[k], sg[k] / cnt[k], sb[k] / cnt[k]]; lm[k] = sl[k] / cnt[k];
+    ramp[k] = [mix(osc(base, 0.62), [12, 26, 48], 0.35), mix(osc(base, 0.3), [22, 48, 74], 0.22), base, cla(base, 0.18), mix(cla(base, 0.38), [244, 240, 160], 0.35)].map(c => c.map(v => Math.max(0, Math.min(255, Math.round(v)))));
+  }
+  for (const { g, img, w, h } of datos) {
+    const d = img.data, a = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] === 255;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4; if (d[i + 3] !== 255) continue;
+      const [k, l] = clas(d[i], d[i + 1], d[i + 2]), dl = l - lm[k];
+      let b = dl < -0.2 ? 0 : dl < -0.07 ? 1 : dl < 0.07 ? 2 : dl < 0.18 ? 3 : 4;
+      if (!a(x - 1, y - 1) || !a(x, y - 1)) b = Math.min(4, b + 1); else if (!a(x + 1, y + 1) || !a(x, y + 1)) b = Math.max(0, b - 1);
+      const c = ramp[k][b]; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+    }
+    g.putImageData(img, 0, 0);
+  }
 }
 // Enemigos animados (tiras de quieto, caminar y atacar, p. ej. de SpriteCook). Se escalan por la ALTURA del dibujo de
 // serie (más grandes: los humanoides casi como tu personaje, que se lean bien), con los pies donde los tenía y a la misma densidad de píxel (SPR_S), borde duro y
@@ -181,9 +235,10 @@ function foeAnim(D) {
   const half = Math.ceil(Math.max(icx - bb.x, bb.x + bb.w - icx) * sc) + 2, Wn = half * 2, up = Math.ceil((ibot - bb.y) * sc) + 2, down = Math.ceil(Math.max(0, bb.y + bb.h - ibot) * sc) + 2, Hn = up + down;
   const fit = list => list && list.map(f => { const c = csCanvas(Wn, Hn), g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     g.filter = 'brightness(1.14) saturate(1.3) contrast(1.05)'; // al reducir se apagan los colores: se recuperan
-    g.drawImage(f, 0, 0, f.width, f.height, half - icx * sc, up - ibot * sc, f.width * sc, f.height * sc); g.filter = 'none'; return csNitido(c); });
+    g.drawImage(f, 0, 0, f.width, f.height, half - icx * sc, up - ibot * sc, f.width * sc, f.height * sc); g.filter = 'none'; return c; });
   const s = orig.width / q; // los pies del de serie, respecto al centro del enemigo (en unidades del mundo)
   o = { w: Wn / q, h: Hn / q, fy: up / q, feet: (ob.y + ob.h) / q - s / 2, top: (ob.y + ob.h) / q - s / 2 - ib.h * sc / q, walk: fit(d.walk), q: fit(d.quieto || [d.idle]), atk: fit(d.ataque) };
+  csAcabar([...o.walk, ...o.q, ...(o.atk || [])]);
   _csFit.set(key, o); return o;
 }
 // Qué cuadro toca: golpe (cuando acaba de atacar), andar (según lo andado: los pies no patinan) o quieto (respira)
@@ -196,7 +251,7 @@ function foeAnimFrame(f, A) {
   return A.q[Math.floor(now / 1000 * 6 + (f.id || 0)) % A.q.length];
 }
 { const f0 = foeSprite; _foeBase = f0; foeSprite = D => {
-  const s = f0(D), set = csGet('enemigos', csFoeId(D), D && D.n); if (!set) return s;
+  const s = f0(D), set = csGet('enemigos', csFoeId(D), D && D.n); if (!set) return csCodigo('FC|' + D.n + D.c + D.s, s);
   return csFit('F|' + (csFoeId(D) || D.n), s, set, [set.dirs.derecha.idle])[0];
 }; }
 // Tu personaje (también en el inventario, la ficha y las estelas). Los demás jugadores y aldeanos, como siempre.
@@ -341,3 +396,38 @@ function treeBlocks(x, y, who) {
   return false;
 }
 csLoad();
+
+// =====================================================================================
+//  Mismo estilo para lo dibujado por código y lo que viene de imagen (tus sprites, SpriteCook…):
+//  rejilla del mundo (1 píxel = 1 unidad), paleta «de árboles» y contorno de 1 píxel. Nada se quita: es el
+//  mismo dibujo con el acabado común. Se puede apagar con CS_MISMO_ESTILO = false para comparar.
+// =====================================================================================
+let CS_MISMO_ESTILO = true;
+const _csCod = new Map();
+// Copia acabada de un lienzo hecho por código (enemigos): se guarda; el original no se toca
+function csCodigo(key, cv) {
+  if (!CS_MISMO_ESTILO || !cv || !cv.width) return cv; let o = _csCod.get(key); if (o) return o;
+  o = csCanvas(cv.width, cv.height); o.getContext('2d').drawImage(cv, 0, 0);
+  csAcabar([o], CS_REJ, { sombra: true, borde: false }); _csCod.set(key, o); return o;
+}
+// Animales por código: todos sus cuadros juntos (los colores no bailan entre cuadros)
+function csCodigoAnimal(id, s) {
+  if (!CS_MISMO_ESTILO || !s || !s.f) return s; const key = 'AC|' + id; let o = _csCod.get(key); if (o) return o;
+  const f = s.f.map(cv => { const c = csCanvas(cv.width, cv.height); c.getContext('2d').drawImage(cv, 0, 0); return c; });
+  csAcabar(f, ANIM_RES, { sombra: true, borde: false }); o = { ...s, f }; _csCod.set(key, o); return o;
+}
+// Personas (tu personaje, otros jugadores, aldeanos) en el mundo: se pintan en un lienzo aparte a 2 píxeles por unidad,
+// se reducen a la rejilla del mundo con el acabado común y se ponen en su sitio. En las ventanas (inventario, ficha,
+// creación del personaje) se ven grandes como siempre.
+{ const v0 = drawAvatar, M = 48, AW = M * 2, AH = M * 2 + 24; let big = null, chico = null;
+  drawAvatar = (ctx, look, equip, x, y, ang, walk, moving, sc = 2, held, swing) => {
+    if (!CS_MISMO_ESTILO || !ctx || ctx.canvas !== cv) return v0(ctx, look, equip, x, y, ang, walk, moving, sc, held, swing);
+    if (!big) { big = csCanvas(AW * 2, AH * 2); chico = csCanvas(AW, AH); }
+    const X = Math.round(x), Y = Math.round(y), gb = big.getContext('2d'), gc = chico.getContext('2d');
+    gb.setTransform(1, 0, 0, 1, 0, 0); gb.clearRect(0, 0, big.width, big.height); gb.setTransform(2, 0, 0, 2, 0, 0);
+    v0(gb, look, equip, M, AH - 24, ang, walk, moving, sc, held, swing);
+    gc.clearRect(0, 0, AW, AH); gc.imageSmoothingEnabled = true; gc.imageSmoothingQuality = 'high'; gc.drawImage(big, 0, 0, AW, AH);
+    csAcabar([chico], 1, { borde: false, sinPaleta: true });
+    const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(chico, X - M, Y - (AH - 24)); ctx.imageSmoothingEnabled = sm;
+  };
+}
