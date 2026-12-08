@@ -374,7 +374,7 @@ void main(){
       GFX.frame = fdt => {
         const t0 = performance.now();
         adapt(fdt);
-        const R = window._rcam, show = GFX.level > 0 && R && S && ui.open !== 'title' && cw >= 2;
+        const R = window._rcam, show = GFX.level > 0 && R && S && (ui.open !== 'title' || (typeof PANO !== 'undefined' && PANO.on)) && cw >= 2;
         if (!show) { if (wasOn) { gc.style.display = 'none'; wasOn = false; } GFX.on = GFX.level > 0 && !!S; queue.length = 0; return; }
         if (!wasOn) { gc.style.display = 'block'; wasOn = true; }
         GFX.on = true;

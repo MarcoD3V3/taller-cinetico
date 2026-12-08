@@ -2344,3 +2344,74 @@ body:has(.modal:not([hidden])) #chat:not(.open) { opacity: 0; transition: opacit
 .cwnota { margin: 10px 0 0; padding: 8px 10px; border: 1px solid rgba(232,200,144,.25); background: rgba(232,200,144,.06); color: #e8dcc0; border-radius: 4px; }
 .cwspawn { margin: 6px 0 2px; color: #f4e6c8; }
 .cwspawn b { color: var(--brass, #e8c890); }
+
+/* =====================================================================================
+   Portada viva (js/ui/panorama.js): el mundo se ve detrás, tapado por un velo rojizo
+   ===================================================================================== */
+html.pano #mTitle, html.pano #mTitle:has(.home2) { background:
+  radial-gradient(ellipse at 50% 42%, rgba(70,14,4,.52) 0%, rgba(44,8,2,.72) 55%, rgba(14,3,1,.92) 100%),
+  repeating-linear-gradient(0deg, rgba(0,0,0,.10) 0 2px, transparent 2px 4px); }
+html.pano #c, html.pano #gfx { filter: sepia(.5) saturate(1.6) hue-rotate(-24deg) brightness(.6) contrast(1.06) blur(1.3px); }
+html.pano body > *:not(#c):not(#gfx):not(#mTitle):not(.modal):not(#toast):not(#loader):not(script) { visibility: hidden; }
+
+/* =====================================================================================
+   Botones de la portada estilo arcade / cartoon: esquinas de píxel (contorno escalonado
+   hecho con sombras), labio 3D abajo, brillo que cruza, rebote al pasar y hundirse al pulsar.
+   ===================================================================================== */
+@keyframes arcBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes arcShine { 0% { background-position: 160% 0; } 55%, 100% { background-position: -60% 0; } }
+@keyframes arcPop { 0% { transform: scale(1) rotate(0); } 30% { transform: translateY(-5px) scale(1.18) rotate(-8deg); } 60% { transform: translateY(1px) scale(.94) rotate(4deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes arcGlow { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.14); } }
+#mTitle { --ol: #120802; }
+#mTitle :is(button, .btn) {
+  --top: #4a3220; --bot: #24160c; --lip: #0e0804; --hi: rgba(255,226,170,.22); --tx: #ffe9c2; --glow: rgba(255,140,40,0);
+  position: relative; border: 0 !important; border-radius: 0 !important; color: var(--tx);
+  background: linear-gradient(180deg, var(--top), var(--bot)) !important;
+  box-shadow: inset 0 3px 0 var(--hi), inset 0 -4px 0 rgba(0,0,0,.38),
+    0 -3px 0 0 var(--ol), 0 3px 0 0 var(--ol), -3px 0 0 0 var(--ol), 3px 0 0 0 var(--ol),
+    0 7px 0 0 rgba(0,0,0,.5), 0 0 18px var(--glow) !important;
+  text-shadow: 0 2px 0 #000a;
+  transition: transform .12s cubic-bezier(.3, 1.8, .5, 1), box-shadow .12s, filter .12s !important; }
+#mTitle :is(button, .btn):hover:not(:disabled) { --glow: rgba(255,150,50,.45); --top: #6a4628; transform: translateY(-3px); filter: brightness(1.08); }
+#mTitle :is(button, .btn):active:not(:disabled) { transform: translateY(4px) !important; filter: brightness(.95);
+  box-shadow: inset 0 3px 0 rgba(0,0,0,.3), inset 0 -1px 0 rgba(0,0,0,.3),
+    0 -3px 0 0 var(--ol), 0 3px 0 0 var(--ol), -3px 0 0 0 var(--ol), 3px 0 0 0 var(--ol), 0 3px 0 0 rgba(0,0,0,.5) !important; }
+#mTitle :is(button, .btn):focus-visible { outline: 2px dashed #ffd27a; outline-offset: 6px; }
+#mTitle :is(button, .btn).pri, #mTitle .hmbtn.pri { --top: #ff9a3a; --bot: #c2500e; --hi: rgba(255,240,190,.55); --tx: #fff; text-shadow: 0 2px 0 #5a1c04, 2px 0 0 #5a1c04, -2px 0 0 #5a1c04, 0 -1px 0 #5a1c04; }
+#mTitle :is(button, .btn).pri:hover:not(:disabled) { --top: #ffb45a; }
+#mTitle :is(button, .btn).danger { --top: #8a2a1e; --bot: #4a120a; --tx: #ffd0c8; }
+#mTitle :is(button, .btn).ghost { --top: #2a1c12; --bot: #1a100a; }
+#mTitle :is(button, .btn).ico { border-radius: 0 !important; }
+
+/* Placas grandes del menú (Continuar, Un jugador, Multijugador…) */
+#mTitle .hplq { --top: #5a3a22; --bot: #2a180c; overflow: hidden; padding: 15px 20px; margin: 3px 0 7px; }
+#mTitle .hplq::before { inset: 0; border: 0; border-radius: 0; background: linear-gradient(105deg, transparent 42%, rgba(255,240,200,.28) 50%, transparent 58%) no-repeat; background-size: 250% 100%; background-position: 160% 0; }
+#mTitle .hplq:hover::before { animation: arcShine .7s ease-out; }
+#mTitle .hplq.main { --top: #ff9e3e; --bot: #b8460a; --hi: rgba(255,244,200,.6); animation: arcBob 2.6s ease-in-out infinite, arcGlow 2.6s ease-in-out infinite; }
+#mTitle .hplq.main::before { animation: arcShine 3.2s ease-in-out infinite; }
+#mTitle .hplq.main:hover { animation: none; }
+#mTitle .hplq.main .hpt { color: #fff; text-shadow: 0 3px 0 #5a1c04, 2px 0 0 #5a1c04, -2px 0 0 #5a1c04, 0 -2px 0 #5a1c04, 0 0 16px #ffcf7a; }
+#mTitle .hplq.main .hpt small { color: #fff0d0; text-shadow: 0 1px 0 #5a1c04; }
+#mTitle .hplq[data-mm=single] { --top: #4e6a2a; --bot: #24380e; }
+#mTitle .hplq[data-mm=single].main { --top: #8ac24a; --bot: #3e7a1a; --hi: rgba(230,255,190,.55); }
+#mTitle .hplq[data-mm=multi] { --top: #2a4a72; --bot: #122440; }
+#mTitle .hplq[data-mm=multi]:hover:not(:disabled) { --top: #3a64a0; --glow: rgba(120,190,255,.45); }
+#mTitle .hplq[data-mm=single]:hover:not(:disabled) { --top: #6a8e3a; --glow: rgba(160,230,100,.45); }
+#mTitle .hplq.lock { opacity: .8; filter: saturate(.6); }
+#mTitle .hplq .hpt { font-family: "Taller Pixel", "Cinzel", Georgia, serif; text-shadow: 0 2px 0 #000c, 2px 0 0 #000a, -2px 0 0 #000a; }
+#mTitle .hplq .hpt small { font-family: "IBM Plex Sans", sans-serif; color: #e8d4b0; text-shadow: 0 1px 0 #000; }
+/* El icono es una pastilla de píxel que da un saltito al pasar */
+#mTitle .hplq .hpi { border: 0; border-radius: 0; background: linear-gradient(180deg, #2a1a0e, #120a04); box-shadow: inset 0 2px 0 rgba(255,220,160,.2), 0 -2px 0 #000, 0 2px 0 #000, -2px 0 0 #000, 2px 0 0 #000, 0 4px 0 #0008; }
+#mTitle .hplq.main .hpi { background: linear-gradient(180deg, #fff2c0, #ffb04a); color: #7a2a04; box-shadow: inset 0 2px 0 #fff, 0 -2px 0 #5a1c04, 0 2px 0 #5a1c04, -2px 0 0 #5a1c04, 2px 0 0 #5a1c04, 0 4px 0 #0008; }
+#mTitle .hplq:hover .hpi { animation: arcPop .5s ease-out; }
+/* La tecla del atajo parece una tecla de verdad */
+#mTitle .hplq .hpk { border: 0; border-radius: 0; background: #f0dcb4; color: #3a2008; font-weight: 700; box-shadow: inset 0 -3px 0 #b8946a, 0 -2px 0 #000, 0 2px 0 #000, -2px 0 0 #000, 2px 0 0 #000; text-shadow: none; }
+#mTitle .hrow2 { gap: 14px; }
+
+/* Paneles con las mismas esquinas de píxel */
+#mTitle .hpn, #mTitle :is(.wcard, .cwp, .acard, .chc, .mpbox, .mprow, .opane, .mpwait) { border: 0 !important; border-radius: 0 !important;
+  box-shadow: inset 0 3px 0 rgba(255,226,170,.08), inset 0 0 18px #000a, 0 -3px 0 0 var(--ol), 0 3px 0 0 var(--ol), -3px 0 0 0 var(--ol), 3px 0 0 0 var(--ol), 0 8px 0 0 rgba(0,0,0,.4) !important; }
+#mTitle .hpn::before, #mTitle :is(.wcard, .cwp, .acard, .mprow)::before { border-radius: 0; border-color: #e8c89026; }
+#mTitle :is(.wcard, .chc):hover { transform: translateY(-2px); box-shadow: inset 0 3px 0 rgba(255,226,170,.12), inset 0 0 18px #000a, 0 -3px 0 0 #c88a3a, 0 3px 0 0 #c88a3a, -3px 0 0 0 #c88a3a, 3px 0 0 0 #c88a3a, 0 10px 0 0 rgba(0,0,0,.4), 0 0 20px rgba(255,140,40,.3) !important; }
+html.pano #mTitle .hpn { background: linear-gradient(180deg, #1c1410e6, #100a07e6); }
+@media (prefers-reduced-motion: reduce) { #mTitle .hplq.main, #mTitle .hplq.main::before, #mTitle .hplq:hover .hpi, #mTitle .hplq:hover::before { animation: none !important; } }
