@@ -10,6 +10,8 @@ Si no hay imagen, todo se ve como siempre.
 | `enemigos/` | enemigos y jefes | hacia la **derecha** |
 | `bloques/` | bloques colocados (barril, cofre, máquinas…) | ocupa la casilla entera |
 | `objetos/` | iconos del inventario, la barra y el suelo | — |
+| `proyectiles/` | flechas y disparos (`flecha.png` = todas las flechas, `enemigo.png`, `magia.png`, o el código de una flecha) | hacia la **derecha**; una tira = parpadeo |
+| `cultivos/` | plantas sembradas (`wheat.png`, `carrot.png`… o su nombre) | tira de 4 cuadros: semilla, brote, creciendo, maduro |
 
 **Nombre del archivo:** el nombre que sale en el juego, en minúsculas y con `_` en vez de espacios
 (Lobo → `lobo.png`, Espada de bronce → `espada_de_bronce.png`). También vale el código (`wolf.png`).
@@ -37,7 +39,7 @@ o poner estos archivos:
 - **En tu PC (jugar.bat):** también se hace sola al arrancar.
 - Si no salen, ejecuta `node sprites-lista.js` en la carpeta del juego y recarga.
 
-Con una imagen propia, el bloque deja de tener sus animaciones de serie (engranajes que giran, luces…).
+Con una imagen propia, el bloque deja de tener sus animaciones de serie (engranajes que giran, luces…). Si la imagen es una **tira** de varios cuadros, el bloque se anima con ella mientras está encendido.
 
 ## Hojas (muchos iconos en una imagen)
 

@@ -97,7 +97,7 @@ async function csLoad() {
   for (const [base, ent] of groups) { try { const s = csBuild(ent); if (s) CSPR.sets.set(base, s); } catch (e) { console.warn('Sprite', base, e); } }
   CSPR.n = CSPR.sets.size; CSPR.ready = CSPR.n > 0; if (!CSPR.ready) return;
   // Bloques con dibujo propio: sin la capa animada de serie (engranajes, luces…), que iría encima de tu imagen
-  if (typeof DRAW !== 'undefined') for (const t in DRAW) if (csBlock(t)) DRAW[t].a = () => { };
+  if (typeof DRAW !== 'undefined') for (const t in DRAW) if (csBlock(t)) DRAW[t].a = () => { }; csAnimBlocks();
   csRefresh();
   if (CSPR.err.length) console.warn('Sprites que no se pudieron abrir:', CSPR.err);
 }
@@ -423,6 +423,39 @@ function treeBlocks(x, y, who) {
     for (const o of o0.group || [o0]) { if (!o.cols && !o.col) continue; const lx = x - (o.px + o.w / 2), ly = y - o.py; for (const c of colsSuelo(o)) if (colBloquea(c, who) && colDentro(c, lx, ly)) return true; }
   }
   return false;
+}
+// ---------- Proyectiles, cultivos y máquinas animadas (tipos de Forja Sprite) ----------
+//   · sprites/proyectiles/<id>.png  mirando a la DERECHA (el juego lo gira según vuela); tira = parpadeo.
+//     <id>: el de la flecha (arrowIron…), o «flecha» para todas las flechas, «enemigo» para los disparos enemigos
+//     y «magia» para el resto de proyectiles del jugador. 1 píxel = 1 unidad del mundo.
+//   · sprites/cultivos/<id>.png     tira de 4 cuadros: semilla, brote, creciendo, maduro (wheat, carrot… o su nombre)
+//   · sprites/bloques/<id>.png      si es una tira (varios cuadros), la máquina se anima mientras funciona
+const csFr = set => (set && set.dirs && set.dirs.derecha && set.dirs.derecha.walk) || (set ? [set.raw] : []);
+const csNow = () => performance.now();
+function csProjSet(pj) {
+  if (pj.arw) { const id = String(pj.arw).split('~')[0]; return csGet('proyectiles', id) || csGet('proyectiles', 'flecha'); }
+  if (pj.arrow) return csGet('proyectiles', 'flecha');
+  return csGet('proyectiles', pj.team === 'e' ? 'enemigo' : 'magia');
+}
+if (typeof drawCombat === 'function') { const d0 = drawCombat; drawCombat = (ctx, ...a) => {
+  if (!CSPR.ready || typeof PROJ === 'undefined' || !PROJ.length) return d0(ctx, ...a);
+  const mine = []; for (const pj of PROJ) { const set = csProjSet(pj); if (set) { mine.push([pj, set, pj.x]); pj.x = 1e9; } } // fuera de la vista: el dibujo de serie no lo pinta
+  let r; try { r = d0(ctx, ...a); } finally { for (const [pj, , x] of mine) pj.x = x; }
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  for (const [pj, set] of mine) { const fr = csFr(set), im = fr[Math.floor(csNow() / 70) % fr.length]; ctx.save(); ctx.translate(pj.x, pj.y); ctx.rotate(Math.atan2(pj.vy, pj.vx)); ctx.drawImage(im, -im.width / 2, -im.height / 2); ctx.restore(); }
+  ctx.imageSmoothingEnabled = sm; return r;
+}; }
+if (typeof DRAW !== 'undefined' && DRAW.crop && typeof CROP !== 'undefined') { const b0 = DRAW.crop.b; DRAW.crop.b = (c, b) => {
+  const set = CSPR.ready && b && csGet('cultivos', b.crop, CROP[b.crop] && CROP[b.crop].n); if (!set) return b0(c, b);
+  const fr = csFr(set), st = typeof cropStage === 'function' ? cropStage(b) : 3, im = fr[Math.min(fr.length - 1, Math.round(st * (fr.length - 1) / 3))];
+  const s = 32 / Math.max(im.width, im.height), sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false;
+  c.drawImage(im, -im.width * s / 2, 16 - im.height * s, im.width * s, im.height * s); c.imageSmoothingEnabled = sm;
+}; }
+// Bloques con tira: se dibuja encima el cuadro que toca (quieto si está apagado)
+function csAnimBlocks() {
+  if (typeof DRAW === 'undefined') return;
+  for (const t in DRAW) { const set = csBlock(t), fr = csFr(set); if (!set || fr.length < 2) continue;
+    DRAW[t].a = (ctx, b) => { if (b && b.off) return; const im = fr[Math.floor(csNow() / 120) % fr.length], sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(im, -16, -16, 32, 32); ctx.imageSmoothingEnabled = sm; }; }
 }
 csLoad();
 
