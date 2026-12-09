@@ -74,19 +74,25 @@ async function csHojas(groups) {
   } catch (e) { console.warn('Hoja de sprites', nom, e); } }
 }
 // ---------- Carga ----------
+// Modo prueba de Forja Sprite (la app de escritorio lo abre con «--forja-prueba»): las imágenes de
+// «forja_pruebas/» se cargan encima de las de «sprites/» y mandan sobre ellas. No se copian a sprites/.
+const CS_FORJA = /[?&]forja=1(&|$)/.test(location.search);
 async function csLoad() {
   let list; try { const r = await fetch('sprites/lista.json', { cache: 'no-cache' }); if (r.ok) list = await r.json(); } catch (e) { }
-  const files = ((list && list.files) || []).filter(([path]) => !/^hojas\//i.test(path)); // las hojas se recortan aparte (abajo)
-  const groups = new Map();
+  const files = ((list && list.files) || []).filter(([path]) => !/^hojas\//i.test(path)).map(([p, v]) => [p, v, 'sprites/']); // las hojas se recortan aparte (abajo)
+  if (CS_FORJA) { try { const r = await fetch('forja_pruebas/lista.json', { cache: 'no-cache' }); if (r.ok) { const t = await r.json(); for (const [p, v] of t.files || []) files.push([p, v, 'forja_pruebas/']); csForjaBanner((t.files || []).length); } } catch (e) { console.warn('Forja: sin forja_pruebas/lista.json', e); } }
+  const groups = new Map(), forjaBases = new Set();
   await csHojas(groups); if (!files.length && !groups.size) return;
-  await Promise.all(files.map(([path, v]) => new Promise(res => {
+  await Promise.all(files.map(([path, v, root]) => new Promise(res => {
     const img = new Image(); img.onload = () => {
       const segs = path.replace(/\.[a-z0-9]+$/i, '').split('/').map(_cslug), folder = segs[0];
       const base = folder === 'jugador' ? 'jugador' : folder + '/' + segs[1], rest = segs.slice(folder === 'jugador' ? 1 : 2);
+      if (root === 'forja_pruebas/') { if (!forjaBases.has(base)) { forjaBases.add(base); groups.set(base, []); } } // la prueba sustituye al sprite oficial entero
+      else if (forjaBases.has(base)) return res();
       if (!groups.has(base) || (groups.get(base)[0] && groups.get(base)[0].hoja)) groups.set(base, []); groups.get(base).push({ rest, fr: csFrames(img) }); res(); // un PNG suelto manda sobre la hoja
     };
     img.onerror = () => { CSPR.err.push(path); res(); };
-    img.src = 'sprites/' + path.split('/').map(encodeURIComponent).join('/') + '?v=' + (v || 0);
+    img.src = root + path.split('/').map(encodeURIComponent).join('/') + '?v=' + (v || 0);
   })));
   for (const [base, ent] of groups) { try { const s = csBuild(ent); if (s) CSPR.sets.set(base, s); } catch (e) { console.warn('Sprite', base, e); } }
   CSPR.n = CSPR.sets.size; CSPR.ready = CSPR.n > 0; if (!CSPR.ready) return;
@@ -94,6 +100,12 @@ async function csLoad() {
   if (typeof DRAW !== 'undefined') for (const t in DRAW) if (csBlock(t)) DRAW[t].a = () => { };
   csRefresh();
   if (CSPR.err.length) console.warn('Sprites que no se pudieron abrir:', CSPR.err);
+}
+function csForjaBanner(n) {
+  const b = document.createElement('div');
+  b.textContent = 'PRUEBA DE FORJA SPRITE · ' + n + ' imágenes de prueba · no es el juego oficial';
+  b.style.cssText = 'position:fixed;bottom:8px;left:8px;z-index:2147483647;pointer-events:none;padding:3px 10px;background:#1b1320cc;color:#ffd88a;border:2px solid #ff8a5c;font:12px monospace;';
+  (document.body ? Promise.resolve() : new Promise(r => addEventListener('DOMContentLoaded', r))).then(() => document.documentElement.appendChild(b));
 }
 // Se rehacen los dibujos guardados en caché para que salgan las imágenes nuevas
 function csRefresh() {

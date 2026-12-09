@@ -25,6 +25,10 @@ app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 // Prueba automática: perfil aparte, así no choca con la app instalada abierta
 if (process.env.TC_SNAP) app.setPath('userData', path.join(app.getPath('temp'), 'tc-prueba'));
+// Modo prueba de Forja Sprite («electron . --forja-prueba»): copia local, perfil y partidas aparte (no toca las
+// tuyas) y los sprites de «forja_pruebas/» por encima de los oficiales. Se recarga solo al reexportar desde Forja.
+const FORJA = process.argv.includes('--forja-prueba') || !!process.env.FORJA_PRUEBA;
+if (FORJA) app.setPath('userData', path.join(app.getPath('temp'), 'tc-forja-prueba'));
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let win = null, view = null, gw = null, mode = 'splash', waking = null;
@@ -68,7 +72,7 @@ function createWindow() {
   if (process.env.TC_SNAP) gw.on('did-finish-load', () => { if (mode === 'splash') return; setTimeout(async () => {
     const fps = await gw.executeJavaScript('new Promise(r => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else r(Math.round(n / 2)); }; requestAnimationFrame(f); })');
     const img = await gw.capturePage(); require('fs').writeFileSync(process.env.TC_SNAP, img.toPNG()); require('fs').writeFileSync(process.env.TC_SNAP.replace(/\.png$/, '-barra.png'), (await win.webContents.capturePage()).toPNG());
-    console.log('TC_SNAP', JSON.stringify({ mode, fps, url: gw.getURL(), desktop: await gw.executeJavaScript('!!window.TC_DESKTOP') })); app.quit(); }, 6000); });
+    console.log('TC_SNAP', JSON.stringify({ mode, fps, url: gw.getURL(), desktop: await gw.executeJavaScript('!!window.TC_DESKTOP'), forja: FORJA ? await gw.executeJavaScript('({ on: CS_FORJA, sprites: CSPR.n, jugador: CSPR.sets.has("jugador"), hoguera: CSPR.sets.has("bloques/hoguera"), cartel: [...document.documentElement.children].some(e => /FORJA/.test(e.textContent)) })').catch(e => String(e)) : undefined })); app.quit(); }, 6000); });
   gw.loadFile(path.join(__dirname, 'splash.html'));
   wake();
 }
@@ -76,7 +80,7 @@ function createWindow() {
 // Despierta el servidor de Render (el plan gratis se duerme) y entra en cuanto responde
 async function wake() {
   const id = waking = Symbol(), t0 = Date.now();
-  if (process.env.TC_OFFLINE) return goOffline();
+  if (process.env.TC_OFFLINE || FORJA) return goOffline();
   while (waking === id && win) {
     const left = Math.max(0, 75 - Math.round((Date.now() - t0) / 1000));
     status(left > 0 ? `Conectando con el servidor… (${left} s)` : 'El servidor no responde', left);
@@ -87,7 +91,12 @@ async function wake() {
 }
 function status(text, left) { if (gw && mode === 'splash') gw.send('tc-status', { text, left }); }
 function goOnline() { waking = null; mode = 'online'; gw && gw.loadURL(WEB + '/'); }
-function goOffline() { waking = null; mode = 'offline'; gw && gw.loadURL('app://game/index.html'); }
+function goOffline() { waking = null; mode = 'offline'; gw && gw.loadURL('app://game/index.html' + (FORJA ? '?forja=1' : '')); }
+// Forja reescribe forja_pruebas/lista.json al exportar: entonces se recarga el juego con los sprites nuevos
+function watchForja() {
+  const dir = path.join(GAME_DIR, 'forja_pruebas'); let t = null;
+  try { fs.mkdirSync(dir, { recursive: true }); fs.watch(dir, (ev, f) => { if (f !== 'lista.json') return; clearTimeout(t); t = setTimeout(() => { if (gw && mode === 'offline') gw.reload(); }, 400); }); } catch (e) { console.warn('Forja: no se puede vigilar', dir, e.message); }
+}
 ipcMain.on('tc-offline', () => goOffline());
 ipcMain.on('tc-online', () => { if (!win) return; mode = 'splash'; gw.loadFile(path.join(__dirname, 'splash.html')).then(wake); });
 ipcMain.on('tc-full', () => { if (win) win.setFullScreen(!win.isFullScreen()); });
@@ -110,5 +119,6 @@ app.whenReady().then(() => {
   });
   powerSaveBlocker.start('prevent-app-suspension');
   createWindow();
+  if (FORJA) { watchForja(); if (win) win.setTitle('Taller Cinético — PRUEBA DE FORJA'); }
 });
 app.on('window-all-closed', () => app.quit());
