@@ -402,7 +402,7 @@ void main(){
         gl.uniform2f(u.uTileOrg, tox, toy); gl.uniform2f(u.uTileSize, tw, th);
         gl.uniform2f(u.uSd, sdx, sdy); gl.uniform1f(u.uShLen, 0.55 + (1 - elev) * 1.4);
         const shStr = 0.36 * sunVis * (1 - Math.min(0.8, gloom));
-        gl.uniform1f(u.uShStr, shStr); gl.uniform1f(u.uTreeStr, Q.tree ? shStr * 0.85 : 0);
+        gl.uniform1f(u.uShStr, 0); gl.uniform1f(u.uTreeStr, 0); // ahora van en el suelo, bajo la flora (render/sombras-suelo.js)
         gl.uniform2f(u.uCloud, cov, cave || indoor || !Q.cloud ? 0 : 0.2 * Math.max(0.25, sunVis));
         gl.uniform2f(u.uWind, ty === 'blizzard' || ty === 'sandstorm' ? 60 : ty === 'storm' ? 40 : 14, 5);
         const rayStr = Q.ray && !cave && !indoor ? 0.07 * sunVis * (0.45 + (1 - elev) * 0.9) * Math.max(0, 1 - gloom * 1.6) : 0;
