@@ -59,6 +59,9 @@ function hvPaso(o) {
     tSq = Math.max(tSq, Math.pow(f, 1.4) * (duro ? 0.07 : 0.28)); // se aplasta bajo los pies
     imp += (e.vx * (duro ? 2.6 : 2) + Math.abs(e.vy) * dir * (duro ? 1.6 : 1.1)) * f; // empujón al cruzar
   }
+  if (typeof HV_ONDAS !== 'undefined') for (const w of HV_ONDAS) { // onda de una explosión: la hierba se tumba en círculo al pasar el frente
+    const d = Math.hypot(bx - w.x, by - w.y), fr = w.t * 240, alc = w.r * 3; if (d > alc || Math.abs(d - fr) > 16) continue;
+    const f = (1 - d / alc) * (1 - Math.abs(d - fr) / 16); toca = true; imp += Math.sign(bx - w.x || 1) * 900 * f; tSq = Math.max(tSq, f * 0.3); }
   if (!s) { if (!toca) return null; s = { th: 0, w: 0, sp: 0, sw: 0, sq: 0, t: now }; _hvEst.set(o, s); }
   let dt = Math.min(0.05, now - s.t); s.t = now; if (dt <= 0) dt = 0.016;
   tTh = clamp(tTh, -L * 1.2, L * 1.2);
