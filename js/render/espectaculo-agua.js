@@ -45,7 +45,7 @@ function agReflejo(ctx, k) {
     const a = (n - 0.45) * 1.8; ctx.fillStyle = '#ffffff';
     for (let i = 0; i < 70; i++) { const sx = vx - W / 2 + hash2(i, 3, 901) * W, sy = vy - H / 2 + hash2(i, 4, 902) * H, tw = 0.5 + 0.5 * Math.sin(t * (1 + hash2(i, 5, 903) * 3) + i); ctx.globalAlpha = a * 0.5 * tw; ctx.fillRect(Math.round(sx), Math.round(sy), 1, 1); }
     const mx = Math.round(vx + W * 0.18), my = Math.round(vy + H * 0.12) + Math.round(Math.sin(t * 1.4) * 1.5); ctx.globalAlpha = a * 0.22; ctx.fillStyle = '#e8eeff';
-    for (let r = 0; r < 14; r++) { const w2 = Math.round(Math.sqrt(Math.max(0, 49 - (r - 7) * (r - 7))) * 2), ond = Math.round(Math.sin(t * 3 + r) * 1.5); ctx.fillRect(mx - w2 / 2 + ond, my + r - 7, w2, 1); }
+    const LK = AG.lunaK || 1, RR = Math.round(7 * LK); for (let r = 0; r < RR * 2; r++) { const w2 = Math.round(Math.sqrt(Math.max(0, RR * RR - (r - RR) * (r - RR))) * 2), ond = Math.round(Math.sin(t * 3 + r) * 1.5); ctx.fillRect(mx - w2 / 2 + ond, my + r - RR, w2, 1); }
     ctx.globalAlpha = a * 0.08; ctx.fillRect(mx - 3, my + 9, 6, 30); }
   ctx.restore(); ctx.globalAlpha = 1;
 }
