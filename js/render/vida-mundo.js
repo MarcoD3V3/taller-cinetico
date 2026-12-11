@@ -157,14 +157,13 @@ function muVentanas(c, x0, y0, x1, y1) {
   c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
 }
 // ---------- Pantalla: tormenta que llega, arcoíris, calima y nombre del lugar ----------
-function muTormenta(ctx, W, H) {
+function muTormenta(ctx, W, H) { // tormenta que llega: el cielo se oscurece y empiezan a caer gotas sueltas POR TODA la pantalla (antes entraba un frente por un lado y parecía que solo llovía en media pantalla)
   if (typeof WX === 'undefined' || muCueva() || muTecho()) return; const viene = /rain|storm/.test(WX.next || '') && !/rain|storm/.test(WX.type) && WX.t < 35, llega = /rain|storm/.test(WX.type) && WX.int < 1;
-  let q = viene ? (1 - WX.t / 35) * 0.55 : llega ? 0.55 + WX.int * 0.6 : 0; if (q <= 0.01) return; q = Math.min(1.15, q);
-  const dir = typeof WIND !== 'undefined' && WIND.dir < 0 ? -1 : 1, edge = dir > 0 ? q * W : W - q * W, fade = llega ? Math.max(0, 1 - WX.int) : 1;
-  const g = ctx.createLinearGradient(edge, 0, edge - dir * W * 0.25, 0); g.addColorStop(0, 'rgba(20,24,34,0)'); g.addColorStop(1, `rgba(20,24,34,${(0.32 * fade).toFixed(3)})`);
-  ctx.fillStyle = g; if (dir > 0) ctx.fillRect(0, 0, edge, H); else ctx.fillRect(edge, 0, W - edge, H);
-  const tt = performance.now() / 1000; ctx.fillStyle = `rgba(190,205,225,${(0.35 * fade).toFixed(3)})`;
-  for (let i = 0; i < 70; i++) { const x = (muH(i, 1, 1300) * W * q * 1.1), X = dir > 0 ? x : W - x; if ((dir > 0 && X > edge) || (dir < 0 && X < edge)) continue; const y = ((muH(i, 2, 1301) * H + tt * 900) % (H + 40)) - 20; ctx.fillRect(Math.round(X), Math.round(y), 2 * dpr, 12 * dpr); }
+  const q = viene ? 1 - WX.t / 35 : llega ? Math.max(0, 1 - WX.int) : 0; if (q <= 0.01) return;
+  ctx.fillStyle = `rgba(20,24,34,${(0.16 * q).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
+  if (!viene) return; // con la lluvia ya cayendo, las gotas las pone el clima de verdad
+  const tt = performance.now() / 1000, n = Math.round(10 + 60 * q), wx = typeof WIND !== 'undefined' ? WIND.dir * (WIND.str || 0.3) * 120 : 40; ctx.fillStyle = `rgba(190,205,225,${(0.18 + 0.2 * q).toFixed(3)})`;
+  for (let i = 0; i < n; i++) { const y = ((muH(i, 2, 1301) * H + tt * 900) % (H + 40)) - 20, x = ((muH(i, 1, 1300) * W + y * wx / 900) % W + W) % W; ctx.fillRect(Math.round(x), Math.round(y), 2 * dpr, 12 * dpr); }
 }
 function muArco(ctx, W, H, dt) {
   if (typeof WX === 'undefined') return; const ll = /rain|storm/.test(WX.type);
