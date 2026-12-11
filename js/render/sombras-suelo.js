@@ -2,6 +2,7 @@
 // Antes las pintaba la capa WebGL (render/gfx.js), que va encima de todo y oscurecía también las plantas.
 // Misma regla que aquel shader: celdas de 2×2 unidades, tramado Bayer, en píxeles.
 const SSU = { c: null, t: null, key: '', age: 0, ax: 0, ay: 0, w: 0, h: 0 };
+const SSU_POST = []; // dibujos que van justo encima de estas sombras y debajo de la flora (luz entre las hojas, etc.)
 const SSU_B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 function ssuFuerza() {
   if (typeof GFX === 'undefined' || !GFX.level || typeof solSombra !== 'function') return null;
@@ -49,9 +50,10 @@ function ssuConstruir(ax, ay, w, h, sd) {
       const o = r * CW + c, v = (1 - A[o] / 255) * 255; if (v > B[o]) B[o] = v;
     }
   }
+  const tib = sd.tib || 0, sr = Math.round(5 + 38 * tib), sg = Math.round(8 + 6 * tib), sb = Math.round(23 + 22 * tib);
   const mk = (src, col) => {
     const cv = (SSU[col] && SSU[col].width === CW && SSU[col].height === CHh) ? SSU[col] : mkCanvas(CW, CHh), x = cv.getContext('2d'), im = x.createImageData(CW, CHh), d = im.data;
-    for (let i = 0, j = 0; i < src.length; i++, j += 4) { const a = src[i]; if (!a) continue; d[j] = 5; d[j + 1] = 8; d[j + 2] = 23; d[j + 3] = a; }
+    for (let i = 0, j = 0; i < src.length; i++, j += 4) { const a = src[i]; if (!a) continue; d[j] = sr; d[j + 1] = sg; d[j + 2] = sb; d[j + 3] = a; }
     x.putImageData(im, 0, 0); SSU[col] = cv;
   };
   mk(A, 'c'); mk(B, 't');
@@ -62,10 +64,11 @@ function ssuDibujar(ctx, k, ox, oy, x0, y0, x1, y1) {
   const str = 0.36 * sd.str, tree = str * 0.85;
   const M = 6, q = v => Math.round(v * 40) / 40;
   const inside = SSU.c && x0 >= SSU.ax + 1 && y0 >= SSU.ay + 1 && x1 < SSU.ax + SSU.w - 1 && y1 < SSU.ay + SSU.h - 1;
-  const key = q(sd.dx) + ',' + q(sd.dy) + ',' + q(sd.len) + ',' + (typeof topoVer !== 'undefined' ? topoVer : 0);
+  const tib = Math.round(Math.max(0, Math.min(1, (0.45 - (sd.elev || 0)) / 0.35)) * 4) / 4; // sol bajo: sombra larga y morada-anaranjada
+  const key = q(sd.dx) + ',' + q(sd.dy) + ',' + q(sd.len) + ',' + tib + ',' + (typeof topoVer !== 'undefined' ? topoVer : 0);
   if (!inside || key !== SSU.key || ++SSU.age > 600) {
     SSU.key = key; SSU.age = 0;
-    ssuConstruir(Math.floor(x0) - M, Math.floor(y0) - M, Math.ceil(x1 - x0) + 1 + M * 2, Math.ceil(y1 - y0) + 1 + M * 2, { dx: q(sd.dx), dy: q(sd.dy), len: q(sd.len) });
+    ssuConstruir(Math.floor(x0) - M, Math.floor(y0) - M, Math.ceil(x1 - x0) + 1 + M * 2, Math.ceil(y1 - y0) + 1 + M * 2, { dx: q(sd.dx), dy: q(sd.dy), len: q(sd.len), tib });
   }
   ctx.save(); ctx.setTransform(k, 0, 0, k, ox, oy); ctx.imageSmoothingEnabled = false;
   const X = SSU.ax * T, Y = SSU.ay * T, W = SSU.w * T, H = SSU.h * T;
@@ -76,7 +79,7 @@ function ssuDibujar(ctx, k, ox, oy, x0, y0, x1, y1) {
 if (typeof drawGroundDecor === 'function') {
   const f0 = drawGroundDecor;
   drawGroundDecor = (ctx, k, ox, oy, x0, y0, x1, y1) => {
-    try { ssuDibujar(ctx, k, ox, oy, x0, y0, x1, y1); } catch (e) { if (!SSU.err) { SSU.err = e; console.warn('sombras-suelo', e); } }
+    try { ssuDibujar(ctx, k, ox, oy, x0, y0, x1, y1); for (const f of SSU_POST) f(ctx, k, ox, oy, x0, y0, x1, y1); ctx.setTransform(k, 0, 0, k, ox, oy); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } catch (e) { if (!SSU.err) { SSU.err = e; console.warn('sombras-suelo', e); } }
     return f0(ctx, k, ox, oy, x0, y0, x1, y1);
   };
 }
