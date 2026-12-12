@@ -18,6 +18,8 @@ const CS_WALK = /^(caminar|andar|walk|walking|run|running|correr)/, CS_ATK = /^(
 const CS_AV_H = 38; // alto (en el mundo) del personaje dibujado a escala 1.6, como el de serie
 // ---------- Lienzos ----------
 function csCanvas(w, h) { const c = mkCanvas(w, h); c.getContext('2d').imageSmoothingEnabled = false; return c; }
+// Igual, pero en memoria normal: para los dibujos que se preparan una vez y se leen píxel a píxel (leerlos de la tarjeta gráfica costaba 15-35 ms cada vez)
+function csCanvasR(w, h) { const c = mkCanvas(w, h); c.getContext('2d', { willReadFrequently: true }).imageSmoothingEnabled = false; return c; }
 // Una imagen → sus cuadros (tira horizontal de cuadros cuadrados, o uno solo)
 function csFrames(img) {
   const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, n = w > h && w % h === 0 ? w / h : 1, fw = w / n, out = [];
@@ -132,7 +134,7 @@ const _csFit = new Map();
 function csFit(key, orig, set, frames) {
   let out = _csFit.get(key); if (out) return out;
   const ob = csBox(orig), bb = set.box, s = Math.min(ob.w / bb.w, ob.h / bb.h), dw = bb.w * s, dh = bb.h * s;
-  out = frames.map(f => { const c = csCanvas(orig.width, orig.height); c.getContext('2d').drawImage(f, bb.x, bb.y, bb.w, bb.h, ob.x + (ob.w - dw) / 2, ob.y + ob.h - dh, dw, dh); return c; });
+  out = frames.map(f => { const c = csCanvasR(orig.width, orig.height); c.getContext('2d').drawImage(f, bb.x, bb.y, bb.w, bb.h, ob.x + (ob.w - dw) / 2, ob.y + ob.h - dh, dw, dh); return c; });
   _csFit.set(key, out); return out;
 }
 // Icono: lo que se ve de la imagen, centrado en una caja de lado «r»
@@ -172,7 +174,7 @@ function csIcon(c, set, r) { const b = csBox(set.raw, 24), s0 = r / Math.max(b.w
 function csAnimLargo(s, set, d) {
   const orig = s.f[0], ob = csBox(orig), bb = set.box, q = ANIM_RES, sc = ob.w * 1.08 / bb.w, dw = Math.round(bb.w * sc), dh = Math.round(bb.h * sc);
   const bottom = ob.y + ob.h, extra = Math.max(0, dh - bottom + 2), Wn = Math.max(orig.width, dw + 4), Hn = orig.height + extra;
-  const fit = list => list.map(f => { const c = csCanvas(Wn, Hn), g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  const fit = list => list.map(f => { const c = csCanvasR(Wn, Hn), g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     g.drawImage(f, bb.x, bb.y, bb.w, bb.h, Math.round((Wn - dw) / 2), bottom + extra - dh, dw, dh); return c; });
   const F = fit(d.walk), Q = d.quieto ? fit(d.quieto) : null; csAcabar([...F, ...(Q || [])]);
   return { ...s, f: F, q: Q, size: Wn / q, h: Hn / q, gy: s.gy + extra / q, largo: true };
@@ -191,7 +193,7 @@ const CS_REJ = 2;
 function csAcabar(list, rej = CS_REJ, op = {}) {
   list = list.filter(Boolean); if (!list.length) return list;
   if (rej > 1) {
-    const chicos = list.map(cv => { const c = csCanvas(Math.ceil(cv.width / rej), Math.ceil(cv.height / rej)), g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, c.width, c.height); return c; });
+    const chicos = list.map(cv => { const c = csCanvasR(Math.ceil(cv.width / rej), Math.ceil(cv.height / rej)), g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, c.width, c.height); return c; });
     csAcabar(chicos, 1, op);
     list.forEach((cv, i) => { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false; g.drawImage(chicos[i], 0, 0, chicos[i].width * rej, chicos[i].height * rej); });
     return list;
@@ -249,7 +251,7 @@ function foeAnim(D) {
   const orig = _foeBase(D), ob = csBox(orig), q = SPR_S, ib = csUnion(d.quieto || [d.idle]), bb = set.box;
   const sc = ob.h * (D.shape === 'hum' || D.shape === 'skel' ? 1.65 : 1.2) / ib.h, /* humanoides: casi tan altos como tu personaje */ icx = ib.x + ib.w / 2, ibot = ib.y + ib.h;
   const half = Math.ceil(Math.max(icx - bb.x, bb.x + bb.w - icx) * sc) + 2, Wn = half * 2, up = Math.ceil((ibot - bb.y) * sc) + 2, down = Math.ceil(Math.max(0, bb.y + bb.h - ibot) * sc) + 2, Hn = up + down;
-  const fit = list => list && list.map(f => { const c = csCanvas(Wn, Hn), g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  const fit = list => list && list.map(f => { const c = csCanvasR(Wn, Hn), g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     g.filter = 'brightness(1.14) saturate(1.3) contrast(1.05)'; // al reducir se apagan los colores: se recuperan
     g.drawImage(f, 0, 0, f.width, f.height, half - icx * sc, up - ibot * sc, f.width * sc, f.height * sc); g.filter = 'none'; return c; });
   const s = orig.width / q; // los pies del de serie, respecto al centro del enemigo (en unidades del mundo)
@@ -314,7 +316,7 @@ function csShadowFix(img) {
   const W = img.width, H = img.height, c = mkCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0); // en memoria normal: se lee píxel a píxel
   let d; try { d = g.getImageData(0, 0, W, H); } catch (e) { return img; } const p = d.data, cnt = new Map();
   for (let y = Math.floor(H * 0.85); y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (p[i + 3] < 128) continue; const k = (p[i] >> 2) << 12 | (p[i + 1] >> 2) << 6 | (p[i + 2] >> 2); cnt.set(k, (cnt.get(k) || 0) + 1); }
-  let best = -1, bn = 0; for (const [k, n] of cnt) if (n > bn) { bn = n; best = k; } if (best < 0 || bn < 6) return img;
+  let best = -1, bn = 0; for (const [k, n] of cnt) if (n > bn) { bn = n; best = k; } if (best < 0 || bn < 6) { const al = new Uint8Array(W * H); for (let j = 0; j < W * H; j++) al[j] = p[j * 4 + 3]; img.__a = al; return img; }
   const sr = ((best >> 12) & 63) * 4 + 2, sg = ((best >> 6) & 63) * 4 + 2, sb = (best & 63) * 4 + 2, y0 = Math.floor(H * 0.6), sh = new Uint8Array(W * H);
   const near = i => Math.abs(p[i] - sr) + Math.abs(p[i + 1] - sg) + Math.abs(p[i + 2] - sb) <= 26;
   for (let y = y0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (p[i + 3] >= 128 && near(i)) sh[y * W + x] = 1; }
@@ -326,7 +328,8 @@ function csShadowFix(img) {
     if (s2 && e) sh[j] = 2;
   }
   let n = 0; for (let j = 0; j < W * H; j++) if (sh[j]) { const i = j * 4; p[i] = 8; p[i + 1] = 12; p[i + 2] = 10; p[i + 3] = sh[j] === 2 ? 70 : 84; n++; }
-  if (!n) return img; g.putImageData(d, 0, 0); return c;
+  const al = new Uint8Array(W * H); for (let j = 0; j < W * H; j++) al[j] = p[j * 4 + 3];
+  if (!n) { img.__a = al; return img; } g.putImageData(d, 0, 0); c.__a = al; return c;
 }
 function csTreeImgs(t) {
   if (!CSPR.ready) return null; if (_csTreeImgs.has(t)) return _csTreeImgs.get(t);
@@ -334,7 +337,7 @@ function csTreeImgs(t) {
   // cada imagen recuerda su archivo (para los ajustes del motor); las ocultas en el motor no salen
   const add = (s, k) => { if (!s) return; const a = ajSpr(k); if (a && a.oculto) return; if (window.MOTOR_SOLO && window.MOTOR_SOLO.startsWith('arboles/' + n) && window.MOTOR_SOLO !== k) return; s.raw.__key = k; L.push(s.raw); };
   if (n) { add(csGet('arboles', n), 'arboles/' + n); for (let i = 1; i <= 64; i++) add(csGet('arboles', n + '_' + i), 'arboles/' + n + '_' + i); }
-  const r = L.length ? L.map(im => { const c = csShadowFix(im); c.__key = im.__key; return c; }) : null; _csTreeImgs.set(t, r); return r;
+  const r = L.length ? L : null; _csTreeImgs.set(t, r); return r; // la sombra de cada imagen se arregla al usarla por primera vez (antes, todas de golpe: medio segundo parado)
 }
 // Ajustes del motor (sprites/ajustes.js, herramienta «motor.bat»): por imagen
 const AJ = () => window.AJUSTES || {}, ajSpr = k => (k && AJ().sprites && AJ().sprites[k]) || null;
@@ -351,21 +354,30 @@ function csTreeMake(im, flip, k, a) {
   if (Array.isArray(a.cols)) { s.cols = a.cols.map(c => colEscala(c, k, mx)); s.col = null; s.noCol = !s.cols.length; }
   else if (a.col === false) { s.col = null; s.noCol = true; }
   else if (a.col) s.col = { cx: a.col.cx * k * mx, cy: a.col.cy * k, rx: a.col.rx * k, ry: a.col.ry * k };
-  else s.col = csTrunkBase(c, cw, ch, S2, s.ax, s.ay);
+  else s.col = csTrunkBase(c, cw, ch, S2, s.ax, s.ay, im.getContext ? { im, b, flip } : null);
   return s;
 }
 { const t0 = treeSprite; treeSprite = (t, v, size) => {
   const imgs = csTreeImgs(t); if (!imgs) return t0(t, v, size);
-  const key = t * 256 + v * 4 + size; let s = _csTreeSpr.get(key); if (s) return s;
   // variante: qué dibujo y si va en espejo (así cada árbol del bosque es distinto al de al lado)
-  const im = imgs[(v >> 1) % imgs.length], flip = v & 1, k = 1; // mantiene su tamaño hasta caer
+  const ii = (v >> 1) % imgs.length, flip = v & 1, k = 1; let im = imgs[ii]; // mantiene su tamaño hasta caer
+  if (!im.__fx) { const c = csShadowFix(im); c.__key = im.__key; c.__fx = 1; imgs[ii] = im = c; }
+  // Se guarda por dibujo y espejo (no por variante y tamaño, que daban el mismo resultado): antes se rehacía hasta 256 veces por tipo de árbol y al andar por el bosque daba tirones
+  const key = t * 4096 + ii * 2 + flip; let s = _csTreeSpr.get(key); if (s) return s;
   s = csTreeMake(im, flip, k, ajSpr(im.__key)); _csTreeSpr.set(key, s); return s;
 }; }
 // Choque del árbol: la base del tronco (y raíces) tal como está dibujada, no un punto en el centro de la casilla.
 // Se mira la fila opaca más baja del dibujo (la sombra es translúcida y no cuenta) y el ancho del tronco ahí.
 // Devuelve una elipse relativa al punto de anclaje del árbol (centro de la casilla, y = base).
-function csTrunkBase(c, w, h, S2, ax, ay) {
-  const d = c.getImageData(0, 0, w, h).data, op = (x, y) => d[(y * w + x) * 4 + 3] >= 200;
+// Transparencia de una imagen, leída UNA vez y guardada (leer píxeles de un lienzo es lento: 15-35 ms cada vez)
+function csAlpha(im) { if (im.__a) return im.__a; const w = im.width, h = im.height, a = new Uint8Array(w * h);
+  try { const d = im.getContext('2d').getImageData(0, 0, w, h).data; for (let i = 0; i < w * h; i++) a[i] = d[i * 4 + 3]; } catch (e) { a.fill(255); }
+  return (im.__a = a); }
+function csTrunkBase(c, w, h, S2, ax, ay, src) {
+  let op;
+  if (src) { const A = csAlpha(src.im), iw = src.im.width, b = src.b; // el árbol es la imagen recortada (caja b), con 1 px de margen y quizá en espejo
+    op = (x, y) => { const i = src.flip ? b.w + 1 - x : x - 1, j = y - 1; if (i < 0 || j < 0 || i >= b.w || j >= b.h) return false; return A[(b.y + j) * iw + b.x + i] >= 200; }; }
+  else { const d = c.getImageData(0, 0, w, h).data; op = (x, y) => d[(y * w + x) * 4 + 3] >= 200; }
   let yb = -1; for (let y = h - 1; y >= 0 && yb < 0; y--) for (let x = 0; x < w; x++) if (op(x, y)) { yb = y; break; }
   if (yb < 0) return null;
   // el ancho de la base: unas filas por encima del suelo (raíces incluidas), sin contar hojas sueltas a los lados
@@ -473,13 +485,13 @@ const _csCod = new Map();
 // Copia acabada de un lienzo hecho por código (enemigos): se guarda; el original no se toca
 function csCodigo(key, cv) {
   if (!CS_MISMO_ESTILO || !cv || !cv.width) return cv; let o = _csCod.get(key); if (o) return o;
-  o = csCanvas(cv.width, cv.height); o.getContext('2d').drawImage(cv, 0, 0);
+  o = csCanvasR(cv.width, cv.height); o.getContext('2d').drawImage(cv, 0, 0);
   csAcabar([o], CS_REJ, { sombra: true, borde: false }); _csCod.set(key, o); return o;
 }
 // Animales por código: todos sus cuadros juntos (los colores no bailan entre cuadros)
 function csCodigoAnimal(id, s) {
   if (!CS_MISMO_ESTILO || !s || !s.f) return s; const key = 'AC|' + id; let o = _csCod.get(key); if (o) return o;
-  const f = s.f.map(cv => { const c = csCanvas(cv.width, cv.height); c.getContext('2d').drawImage(cv, 0, 0); return c; });
+  const f = s.f.map(cv => { const c = csCanvasR(cv.width, cv.height); c.getContext('2d').drawImage(cv, 0, 0); return c; });
   csAcabar(f, ANIM_RES, { sombra: true, borde: false }); o = { ...s, f }; _csCod.set(key, o); return o;
 }
 // Personas (tu personaje, otros jugadores, aldeanos) en el mundo: se pintan en un lienzo aparte a 2 píxeles por unidad,
@@ -497,3 +509,9 @@ function csCodigoAnimal(id, s) {
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(chico, X - M, Y - (AH - 24)); ctx.imageSmoothingEnabled = sm;
   };
 }
+// Animales: su dibujo se prepara en los ratos libres del navegador (antes, la primera vez que aparecía cada uno, 30-60 ms parado)
+{ const ric = window.requestIdleCallback || (f => setTimeout(() => f({ timeRemaining: () => 12 }), 300)); let cola = null;
+  const prep = dl => { try { if (!cola) cola = Object.keys(SPECIES);
+      while (cola.length && dl.timeRemaining() > 14) { const k = cola.shift(); if (!_animSpr.has(k)) animalSprite(k); } } catch (e) { cola = []; }
+    if (cola.length) ric(prep, { timeout: 5000 }); };
+  setTimeout(() => ric(prep, { timeout: 5000 }), 6000); }

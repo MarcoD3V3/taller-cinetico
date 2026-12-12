@@ -184,7 +184,8 @@ function treeSpriteB(t, v, size) {
   const prep = dl => {
     try {
       if (!cola) { cola = []; const tipos = []; GI.forEach((g, i) => { if (g && g.tree) tipos.push(i); });
-        for (const size of [3, 2, 1, 0]) for (let v = 0; v < 4; v++) for (const t of tipos) cola.push([t, v, size]); }
+        for (const size of [3, 2, 1, 0]) for (let v = 0; v < 4; v++) for (const t of tipos) cola.push([t, v, size]);
+        for (let v = 4; v < 64; v++) for (const t of tipos) cola.push([t, v, 3]); } // árboles con dibujo propio: todas sus imágenes
       while (cola.length && dl.timeRemaining() > 14) { const [t, v, size] = cola.shift(), k = t * 1024 + v * 4 + size; if (!_tsHecho.has(k)) { treeSprite(t, v, size); _tsHecho.add(k); } }
     } catch (e) { cola = []; }
     if (cola.length) ric(prep, { timeout: 4000 });
