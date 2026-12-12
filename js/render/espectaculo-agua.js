@@ -34,10 +34,13 @@ function agReflejo(ctx, k) {
   ctx.save(); ctx.beginPath(); for (const w of AG.tiles) ctx.rect(w.x * T, w.y * T, T, T); for (const o of AG.orilla) if (o.d === 1 && WX.wet > 70) ctx.rect(o.x * T, o.y * T, T, T); ctx.clip();
   const vx = view.x, vy = view.y, W = cw / view.z, H = ch / view.z;
   if (day > 0.2) { // nubes: se mueven con el viento; el reflejo va al revés (de abajo arriba)
-    const wd = (typeof WIND !== 'undefined' ? WIND.dir * (WIND.str || 0.3) : 0.3) * 14 + 4, G2 = 150;
+    // Se mueven despacio y el desplazamiento se va sumando: antes era «tiempo total × viento» y cada cambio del viento
+    // las hacía cruzar el agua de golpe (más rápido cuanto más rato llevabas jugando)
+    const wd = (typeof WIND !== 'undefined' ? WIND.dir * (WIND.str || 0.3) : 0.3) * 2.5 + 1.5, G2 = 150, dtN = Math.min(0.1, Math.max(0, t - (AG.nubT || t))); AG.nubT = t; AG.nubX = ((AG.nubX || 0) + wd * dtN) % (G2 * 1000);
+    const ox = AG.nubX;
     ctx.fillStyle = WX.type === 'storm' || WX.type === 'rain' ? '#b8c2d0' : '#ffffff';
-    for (let gy = Math.floor((vy - H) / G2) - 1; gy <= Math.floor((vy + H) / G2) + 1; gy++) for (let gx = Math.floor((vx - W - t * wd) / G2) - 1; gx <= Math.floor((vx + W - t * wd) / G2) + 1; gx++) {
-      const h = hash2(gx, gy, 808); if (h > cov) continue; const cx = gx * G2 + t * wd + hash2(gx, gy, 809) * 90, cy = gy * G2 + hash2(gx, gy, 810) * 90, s = 0.6 + hash2(gx, gy, 811) * 0.8;
+    for (let gy = Math.floor((vy - H) / G2) - 1; gy <= Math.floor((vy + H) / G2) + 1; gy++) for (let gx = Math.floor((vx - W - ox) / G2) - 1; gx <= Math.floor((vx + W - ox) / G2) + 1; gx++) {
+      const h = hash2(gx, gy, 808); if (h > cov) continue; const cx = gx * G2 + ox + hash2(gx, gy, 809) * 90, cy = gy * G2 + hash2(gx, gy, 810) * 90, s = 0.6 + hash2(gx, gy, 811) * 0.8;
       ctx.globalAlpha = 0.07 * day; const R = (x, y, w, h2) => ctx.fillRect(Math.round((cx + x * s) / 2) * 2, Math.round((cy + y * s) / 2) * 2, Math.round(w * s / 2) * 2, Math.round(h2 * s / 2) * 2);
       R(-30, -6, 60, 12); R(-18, -14, 36, 10); R(-40, 0, 24, 8); R(14, -2, 28, 8); }
   }

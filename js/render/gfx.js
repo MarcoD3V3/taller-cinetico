@@ -1,4 +1,5 @@
 'use strict';
+const GFX_NUB = { t: 0, x: 0, y: 0, v: 6 }; // sombras de nubes: desplazamiento acumulado y velocidad suave
 // =====================================================================================
 //  Gráficos por la tarjeta gráfica (WebGL2): una capa transparente encima del mundo.
 //   · Sombras de las terrazas, de la roca y de los árboles según la hora (el sol sale por el este y se pone
@@ -100,7 +101,7 @@ void main(){
   }
   // Nubes: manchas de sombra que se mueven con el viento (bordes tramados en píxeles)
   if (uCloud.y > 0.) {
-    float n = fbm((pp + uWind * uTime) / 300.);
+    float n = fbm((pp + uWind) / 300.); // uWind: desplazamiento ya sumado (no «tiempo × viento», que saltaba al cambiar el clima)
     float c = clamp((n - (1. - uCloud.x)) / .1, 0., 1.);
     dark += step(dith, c) * uCloud.y;
   }
@@ -404,7 +405,9 @@ void main(){
         const shStr = 0.36 * sunVis * (1 - Math.min(0.8, gloom));
         gl.uniform1f(u.uShStr, 0); gl.uniform1f(u.uTreeStr, 0); // ahora van en el suelo, bajo la flora (render/sombras-suelo.js)
         gl.uniform2f(u.uCloud, cov, cave || indoor || !Q.cloud ? 0 : 0.2 * Math.max(0.25, sunVis));
-        gl.uniform2f(u.uWind, ty === 'blizzard' || ty === 'sandstorm' ? 60 : ty === 'storm' ? 40 : 14, 5);
+        { const nowN = performance.now() / 1000, dN = Math.min(0.1, Math.max(0, nowN - (GFX_NUB.t || nowN))), vN = ty === 'blizzard' || ty === 'sandstorm' ? 30 : ty === 'storm' ? 18 : 6; GFX_NUB.t = nowN;
+          GFX_NUB.v += (vN - GFX_NUB.v) * Math.min(1, dN * 0.5); GFX_NUB.x = (GFX_NUB.x + GFX_NUB.v * dN) % 3e5; GFX_NUB.y = (GFX_NUB.y + GFX_NUB.v * 0.36 * dN) % 3e5; // la velocidad cambia poco a poco
+          gl.uniform2f(u.uWind, GFX_NUB.x, GFX_NUB.y); }
         const rayStr = Q.ray && !cave && !indoor ? 0.07 * sunVis * (0.45 + (1 - elev) * 0.9) * Math.max(0, 1 - gloom * 1.6) : 0;
         gl.uniform1f(u.uRay, rayStr);
         gl.uniform3f(u.uSunCol, 1, 0.78 + elev * 0.17, 0.5 + elev * 0.35);
