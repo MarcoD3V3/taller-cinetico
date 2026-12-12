@@ -179,8 +179,8 @@ function buildAtlas() {
   const ids = ITEM_ORDER, cols = 32, rows = Math.ceil(ids.length / cols), C2 = 48;
   const cv = mkCanvas(cols * C2, rows * C2), c = cv.getContext('2d'); let i = 0;
   const step = () => {
-    const end = Math.min(ids.length, i + 50);
-    for (; i < end; i++) {
+    const t0 = performance.now(); // a tandas de ~8 ms (antes 50 iconos seguidos: un parón de 300 ms al arrancar)
+    for (; i < ids.length && performance.now() - t0 < 8; i++) {
       const id = ids[i]; c.save(); c.translate((i % cols) * C2 + C2 / 2, ((i / cols) | 0) * C2 + C2 / 2);
       try { if (BD[id]) { c.scale(C2 / 38, C2 / 38); drawBlockIcon(c, id); } else { c.scale(C2 / 20, C2 / 20); drawItemPath(c, id, 16); } } catch (e) { console.warn('Icono', id, e); }
       c.restore(); ATLAS.pos.set(id, i);

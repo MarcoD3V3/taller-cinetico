@@ -143,7 +143,7 @@ function drawTrees(ctx, k, ox, oy, x0, y0, x1, y1, front) {
     for (let i = 0; i < list.length; i += 4) {
       const tx = list[i], ty = list[i + 1]; if (tx < x0 - 2 || tx > x1 + 2 || ty < y0 - 1 || ty > y1 + 5) continue;
       if (!GI[gnd(tx, ty)].tree) continue; // recién talado: ya no se dibuja (la copa que cae la pinta render/talar.js)
-      const s = treeSprite(list[i + 2], list[i + 3] & 63, list[i + 3] >> 6), baseY = ty * T + 26, sortY = baseY + (s.sortDy || 0); // la línea de orden se puede mover en el motor
+      const s = treeSpriteB(list[i + 2], list[i + 3] & 63, list[i + 3] >> 6); if (!s) continue; const baseY = ty * T + 26, sortY = baseY + (s.sortDy || 0); // la línea de orden se puede mover en el motor
       if ((sortY > pty) !== front) continue;
       const dw = s.dw || TREE_W, dh = s.dh || TREE_H, X = tx * T + 16 - (s.ax ?? TREE_AX) + (typeof talaSacude === 'function' ? talaSacude(tx, ty) : 0), Y = baseY - (s.ay ?? TREE_AY), sd = hash2(tx, ty, 91), wa = 2.4 * (s.wind ?? 1); // talaSacude: tiembla un poco al golpearlo
       items.push([sortY, typeof windDraw === 'function' ? () => windDraw(dc, s.cv, X, Y, dw, dh, sd, wa) : () => dc.drawImage(s.cv, X, Y, dw, dh)]); // los árboles propios traen su tamaño
@@ -165,4 +165,29 @@ function drawTrees(ctx, k, ox, oy, x0, y0, x1, y1, front) {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(_treeLayerCv, 0, 0); ctx.restore();
   }
   ctx.imageSmoothingEnabled = sm;
+}
+
+// ---------- Árboles sin tirones ----------
+// Dibujar un árbol nuevo cuesta ~15 ms (y hay 15 tipos × 4 variantes × 4 tamaños). Antes, al entrar en una zona con árboles
+// nuevos se dibujaban todos en el mismo fotograma (parones de más de 1 s). Ahora: como mucho ~6 ms de árboles nuevos por
+// fotograma (los que falten salen un instante después) y, en los ratos libres del navegador, se preparan por adelantado.
+const _tsHecho = new Set(); let _tsFrame = -1, _tsT0 = 0;
+function treeSpriteB(t, v, size) {
+  const k = t * 1024 + (v & 63) * 4 + size;
+  if (_tsHecho.has(k)) return treeSprite(t, v, size);
+  const now = performance.now(); if (_tsFrame !== frameNo) { _tsFrame = frameNo; _tsT0 = now; }
+  if (now - _tsT0 > 6) return null; // ya se ha gastado el tiempo de este fotograma: en el siguiente
+  const s = treeSprite(t, v, size); _tsHecho.add(k); return s;
+}
+{ const ric = window.requestIdleCallback || (f => setTimeout(() => f({ timeRemaining: () => 12, didTimeout: false }), 200));
+  let cola = null;
+  const prep = dl => {
+    try {
+      if (!cola) { cola = []; const tipos = []; GI.forEach((g, i) => { if (g && g.tree) tipos.push(i); });
+        for (const size of [3, 2, 1, 0]) for (let v = 0; v < 4; v++) for (const t of tipos) cola.push([t, v, size]); }
+      while (cola.length && dl.timeRemaining() > 14) { const [t, v, size] = cola.shift(), k = t * 1024 + v * 4 + size; if (!_tsHecho.has(k)) { treeSprite(t, v, size); _tsHecho.add(k); } }
+    } catch (e) { cola = []; }
+    if (cola.length) ric(prep, { timeout: 4000 });
+  };
+  setTimeout(() => ric(prep, { timeout: 4000 }), 2500);
 }

@@ -27,6 +27,10 @@ function csFrames(img) {
 function csMirror(fr) { return fr.map(f => { const c = csCanvas(f.width, f.height), g = c.getContext('2d'); g.translate(f.width, 0); g.scale(-1, 1); g.drawImage(f, 0, 0); return c; }); }
 // Caja de lo que se ve (sin el fondo transparente ni sombras suaves)
 function csBox(cv, minA = 100) {
+  const ck = '__box' + minA; if (cv[ck]) return cv[ck]; // se guarda: leer los píxeles de la tarjeta gráfica es lento (parones al ver árboles nuevos)
+  return (cv[ck] = csBox0(cv, minA));
+}
+function csBox0(cv, minA) {
   const w = cv.width, h = cv.height; let d; try { d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data; } catch (e) { return { x: 0, y: 0, w, h }; }
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] >= minA) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -307,7 +311,7 @@ const CS_TREE_PX = 1.6, _csTreeImgs = new Map(), _csTreeSpr = new Map();
 // La sombra que traen pintada los árboles (un color liso abajo) se vuelve transparente: deja ver la hierba.
 // Se detecta el color que más se repite en las filas de abajo y se cambia, con su borde, por negro translúcido.
 function csShadowFix(img) {
-  const W = img.width, H = img.height, c = csCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const W = img.width, H = img.height, c = mkCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0); // en memoria normal: se lee píxel a píxel
   let d; try { d = g.getImageData(0, 0, W, H); } catch (e) { return img; } const p = d.data, cnt = new Map();
   for (let y = Math.floor(H * 0.85); y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (p[i + 3] < 128) continue; const k = (p[i] >> 2) << 12 | (p[i + 1] >> 2) << 6 | (p[i + 2] >> 2); cnt.set(k, (cnt.get(k) || 0) + 1); }
   let best = -1, bn = 0; for (const [k, n] of cnt) if (n > bn) { bn = n; best = k; } if (best < 0 || bn < 6) return img;

@@ -135,7 +135,7 @@ function wfxCuerpo(x, y) {
   while (st2.length) { const yy = st2.pop(), xx = st2.pop(); n++; visto.push(xx, yy);
     const g = GI[baseTile(gnd(xx, yy))], b = BIOMES[biomeOf(xx, yy)];
     if ((b && b.ocean) || g.kelp || g.coral || g.key === 'DEEP') mar = true;
-    if (n >= WFX_CUERPO_MAX) { mar = true; break; }
+    if (mar || n >= WFX_CUERPO_MAR) { mar = true; break; } // ya se sabe que es mar (toca océano o es grande): no hace falta recorrerla entera (antes seguía hasta 2600 casillas y generaba terreno lejano: tirones)
     for (let d = 0; d < 4; d++) { const nx = xx + DX[d], ny = yy + DY[d], kk = wfxK(nx, ny); if (seen.has(kk)) continue; seen.add(kk); const known = _wfxCuerpo.get(kk); if (known !== undefined) { if (known === 1) mar = true; continue; } if (GI[baseTile(gnd(nx, ny))].liquid === 'water') st2.push(nx, ny); } }
   if (n >= WFX_CUERPO_MAR) mar = true; v = mar ? 1 : 2;
   if (_wfxCuerpo.size > 400000) _wfxCuerpo.clear();

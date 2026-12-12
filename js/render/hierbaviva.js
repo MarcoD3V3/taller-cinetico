@@ -39,7 +39,7 @@ function hvEntidades() {
 // Un color del propio sprite (para las hojitas que saltan)
 function hvColor(im) {
   if (im.__hvc) return im.__hvc; const L = [];
-  try { const c = mkCanvas(im.width, im.height), g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, im.width, im.height).data;
+  try { const c = mkCanvas(im.width, im.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, im.width, im.height).data;
     for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { const l = d[i] + d[i + 1] + d[i + 2]; if (l > 120 && l < 620) L.push(`rgb(${d[i]},${d[i + 1]},${d[i + 2]})`); } } catch (e) { }
   return (im.__hvc = L.length ? L : ['#5a8a3a', '#7aaa4a']);
 }

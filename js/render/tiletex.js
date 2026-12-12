@@ -10,7 +10,7 @@ const TEX_VARS = 4, _tex = new Map();
 const th = (t, v, k) => hash2(t * 131 + v * 17, v * 7 + 3, k); // azar fijo por tipo y variante
 function tileTex(t, v) {
   const key = t * TEX_VARS + v; let cv = _tex.get(key); if (cv) return cv;
-  cv = mkCanvas(T, T); const c = cv.getContext('2d'), g = GI[t];
+  cv = mkCanvas(T, T); const c = cv.getContext('2d', { willReadFrequently: true }), g = GI[t]; // se leen sus píxeles (tileTexPx): en memoria normal, no en la tarjeta gráfica (leerla tardaba hasta 190 ms: tirones)
   paintTexBase(c, g, t, v); paintTexDetail(c, g, t, v);
   _tex.set(key, cv); return cv;
 }
@@ -21,7 +21,7 @@ function tileTexPx(t, v) { const k = t * TEX_VARS + v; let p = _texPx.get(k); if
 const _kelpPx = new Map();
 function kelpUnder(x, y) { const n = {}; let best = G.WATER, bn = 0; for (let d = 0; d < 8; d++) { const t = gnd(x + BL_DX[d], y + BL_DY[d]), g = GI[t]; if (!g.liquid || g.kelp || g.glow) continue; n[t] = (n[t] || 0) + 1; if (n[t] > bn) { bn = n[t]; best = t; } } return best; }
 function kelpTexPx(under, v) { const k = under * TEX_VARS + v; let p = _kelpPx.get(k); if (p) return p;
-  const cv = mkCanvas(T, T), c = cv.getContext('2d'), g = GI[under]; paintTexBase(c, g, under, v); paintTexDetail(c, { ...g, kelp: 1, coral: 0 }, under, v);
+  const cv = mkCanvas(T, T), c = cv.getContext('2d', { willReadFrequently: true }), g = GI[under]; paintTexBase(c, g, under, v); paintTexDetail(c, { ...g, kelp: 1, coral: 0 }, under, v);
   p = new Uint32Array(c.getImageData(0, 0, T, T).data.buffer.slice(0)); _kelpPx.set(k, p); return p; }
 // Color base con grano por píxel (manchas grandes + ruido fino)
 function paintTexBase(c, g, t, v) {

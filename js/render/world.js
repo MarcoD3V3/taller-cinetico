@@ -119,10 +119,11 @@ function render(fdt) {
   const far = k <= 0.75, detail = z > 0.68, now = performance.now(); _bcBudget = 2;
   const sc = k <= 0.35 ? 0.25 : far ? 0.5 : 1, cm = sc === 1 ? chunks : sc === 0.5 ? chunksH : chunksQ;
   _staleBudget = 2; _buildBudget = window._ldPre ? 0 : cm.size < 6 ? 99 : sc === 0.25 ? 6 : sc === 1 ? 1 : 2; // a tamaño completo, 1 por fotograma (sin tirones); mientras la pantalla de carga prepara el terreno, nada
+  let _bT0 = 0;
   for (let cy = Math.floor(y0 / CH); cy <= Math.floor(y1 / CH); cy++) for (let cx = Math.floor(x0 / CH); cx <= Math.floor(x1 / CH); cx++) {
     const key = chunkKey(cx, cy);
     let c = cm.get(key);
-    if (!c && _buildBudget > 0) { _buildBudget--; c = buildChunk(cx, cy, sc); }
+    if (!c && _buildBudget > 0 && (_bT0 === 0 || performance.now() - _bT0 < 12)) { _buildBudget--; if (!_bT0) _bT0 = performance.now(); c = buildChunk(cx, cy, sc); } // como mucho ~12 ms de suelo nuevo por fotograma (el resto, en los siguientes): sin parones al abrir la portada
     else if (c && sc === 1 && _staleCh.has(key) && _staleBudget-- > 0) { _staleCh.delete(key); c = buildChunk(cx, cy, 1); }
     if (c) { const X = cx * CH * T, Y = cy * CH * T, W = CH * T, E = 1 / k; ctx.drawImage(c, X, Y, W + E, W + E); } // un píxel de pantalla más ancho: tapa la rendija entre trozos (antes se repetía el borde y en suelos con juntas oscuras se veía una línea negra)
     else { ctx.fillStyle = '#3d5e37'; ctx.fillRect(cx * CH * T, cy * CH * T, CH * T + 0.5, CH * T + 0.5); } // se dibuja en el siguiente fotograma
